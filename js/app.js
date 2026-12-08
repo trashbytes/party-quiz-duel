@@ -5,7 +5,7 @@ import { icon } from './icons.js';
 import { getBuiltinPools } from './builtin.js';
 import * as store from './store.js';
 import { renderHome } from './views/home.js';
-import { renderBoard } from './views/board.js';
+import { renderBoard, attachBoards } from './views/board.js';
 import { renderCard } from './views/card.js';
 import { renderEditor } from './views/editor.js';
 import { renderPoolEditor } from './views/pool-editor.js';
@@ -355,6 +355,10 @@ function paint(descriptor) {
   }
 
   renderScoreBar();
+  // Boards measure their cells here, after the tree is in the document. Inside renderBoard
+  // the board is still detached, so every measurement came back as zero and the leftover
+  // last-row cells were never clipped until the first resize.
+  attachBoards();
   document.body.dataset.screen = state.route.name;
   // A long topic name that was cut off in the bar stays reachable in full.
   if (descriptor.title) header.setAttribute('title', descriptor.title);

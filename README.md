@@ -95,10 +95,12 @@ node scripts/smoke.mjs                     # headless Chromium over CDP, no depe
 ```
 
 `scripts/smoke.mjs` starts its own static server on port 8081, finds the Chromium that
-Playwright installed under `~/.cache/ms-playwright`, and asserts the full flow: load
-without errors, pools and board, question → answer → board, exhaustion, score
-persistence, an editor export/delete/import round trip, 390 px and 320 px layouts, and
-touch target sizes.
+Playwright installed under `~/.cache/ms-playwright`, and asserts the full flow in 71 checks:
+load without errors, pools and board, question → answer → board, exhaustion, score
+persistence, an editor export/delete/import round trip, 390 px and 320 px layouts, touch
+target sizes, and the score-bar/board layout rules — no clipped steppers at any size, the
+desktop bar in a short wide window, the board clipped on first paint, and a resize round
+trip that has to restore the exact layout of a fresh load.
 
 ## Assumptions
 

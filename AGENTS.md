@@ -78,8 +78,23 @@ legacy `pools: [[…]]` import, invalid-input handling, corrupt storage, 390 px 
 layouts, and touch-target sizes **at desktop and phone widths**. Never weaken an assertion to
 make it pass; fix the cause.
 
-Two traps this suite was extended for, keep both:
+Layout traps this suite was extended for, keep all of them:
 
+- **The score bar must never be sized from the viewport.** It carried `min-height: 30vh;
+  max-height: 34vh`, which capped it below its content height, so the `−`/`+` steppers were
+  clipped at the bottom edge on *every* desktop size (it needed 329 px at 900 px viewport
+  height, cap was 306 px). Height is content-driven with `min-height: 132px`; the digits use
+  a fixed clamp, not `vh`, so a resize cannot reflow the bar. `Score bar layout` in the suite
+  asserts no clipping at four sizes and that a short *wide* window keeps the desktop layout.
+- **Short-window rules need a width guard.** The landscape-phone block keyed only on
+  `max-height: 480px`, so a desktop window dragged short got the compressed phone bar. It is
+  now `and (max-width: 959px)`.
+- **The board is measured after it is attached.** `fitBoard` clips the empty cells of an
+  incomplete last row; calling it inside `renderBoard` measured a detached element (all
+  zeros), so the phantom cell only disappeared after the first resize. `attachBoards()` runs
+  from `paint()` after the tree is in the document. The resize re-fit uses a
+  **ResizeObserver**, not `requestAnimationFrame`: rAF is throttled to zero in a hidden tab,
+  so a background-tab resize was never applied. A `visibilitychange` pass covers the return.
 - The touch-target check originally ran only at 1280 px, so a 28 px team-name target at 390 px
   shipped once. Any new score-bar rule must keep name and score at ≥44 px and the `−`/`+` at
   ≥56 px in the compact phone layout.

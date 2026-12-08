@@ -53,9 +53,10 @@ export function renderBoard() {
     ]));
   } else {
     body.append(board);
-    // Same-phase layout read: the measurements are valid and nothing flashes first.
-    void body.offsetWidth;
-    fitBoard(board);
+    // Columns are written now so the CSS rules match before the first paint; the
+    // clip-path itself is measured in app.js after the tree is attached (see
+    // attachBoards), because a detached board has no layout and measures as zero.
+    board.style.setProperty('--cols', String(columns));
     if (done === pool.topics.length) {
       body.append(el('p', { class: 'board__done', role: 'status', text: strings.boardDone }));
     }
@@ -121,7 +122,7 @@ function openTopic(topicId) {
 }
 
 /** The grid's column count at the current width, mirroring css/app.css. */
-function boardColumns() {
+export function boardColumns() {
   const width = window.innerWidth;
   if (width < 640) return 2;
   if (width < 1024) return 3;
@@ -130,28 +131,59 @@ function boardColumns() {
 
 /**
  * Clips the empty cells of an incomplete last row. The gap is zero, so every cell is
- * exactly one column wide and one row tall; measuring one tile is enough. Re-run on
- * resize, because the column count and row height change with the width.
+ * exactly one column wide and one row tall; measuring one tile is enough. Only call this
+ * on a board that is already in the document — a detached board measures as zero.
  */
-function fitBoard(board) {
+export function fitBoard(board) {
   const tiles = board.querySelectorAll('.tile');
   const columns = boardColumns();
   const leftover = tiles.length % columns;
   if (!tiles.length || leftover === 0) {
     board.style.setProperty('--clip-r', '0px');
-    board.style.setProperty('--clip-b', '0px');
     return;
   }
   const cell = tiles[0].getBoundingClientRect();
   board.style.setProperty('--clip-r', `${(columns - leftover) * cell.width}px`);
-  if (!state.resizeHooked) {
-    state.resizeHooked = true;
-    window.addEventListener('resize', () => {
-      const current = document.querySelector('.board');
-      if (current) fitBoard(current);
+}
+
+/**
+ * Fits every board and keeps it fitted.
+ *
+ * A ResizeObserver is the right primitive here, not a resize listener: it fires *after*
+ * layout, so the cell measurement is always fresh, and it fires again when a background
+ * tab becomes visible. A requestAnimationFrame-based refit looked correct in a visible tab
+ * and silently never ran in a hidden one (rAF is throttled to zero there), which is exactly
+ * the case where the user returns to a stale board.
+ */
+export function attachBoards() {
+  if (!observer && typeof ResizeObserver === 'function') {
+    observer = new ResizeObserver(() => {
+      for (const board of document.querySelectorAll('.board')) {
+        board.style.setProperty('--cols', String(boardColumns()));
+        fitBoard(board);
+      }
+    });
+  }
+  for (const board of document.querySelectorAll('.board')) {
+    board.style.setProperty('--cols', String(boardColumns()));
+    fitBoard(board);
+    if (observer) observer.observe(board);
+  }
+  if (!visibilityHooked) {
+    visibilityHooked = true;
+    // A tab that was in the background when it was resized gets one guaranteed re-fit here.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      for (const board of document.querySelectorAll('.board')) {
+        board.style.setProperty('--cols', String(boardColumns()));
+        fitBoard(board);
+      }
     });
   }
 }
+
+let observer = null;
+let visibilityHooked = false;
 
 function navButton(label, hash, className = 'btn--ghost') {
   const button = el('button', { type: 'button', class: `btn ${className} btn--lg`, 'data-primary': 'true' }, label);

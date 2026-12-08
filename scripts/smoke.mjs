@@ -556,7 +556,83 @@ async function main() {
       check(`no horizontal overflow on ${hash} at 320 px`, o.scroll <= o.client, JSON.stringify(o));
     }
 
-    // --- 10. target sizes across every screen
+    // --- 10. the score bar is never clipped and never changes shape on resize
+    section('Score bar layout');
+
+    // Height is content-driven, never a vh cap: a cap clips the steppers at every desktop size.
+    for (const [w, h] of [[1440, 900], [1280, 800], [1440, 500], [900, 500]]) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+      // #/pool only renders with a poolId in state, so enter through the home screen.
+      await goto('#/home');
+      await cdp.waitFor('document.querySelectorAll(".pool").length > 0');
+      await cdp.eval('document.querySelector(".pool").click()');
+      await cdp.waitFor('document.querySelectorAll(".tile").length > 0');
+      await sleep(200);
+      const clip = await cdp.eval(`(() => {
+        const bar = document.querySelector('.scorebar');
+        const r = bar.getBoundingClientRect();
+        const out = [...bar.querySelectorAll('.btn--score, .team__score, .team__name, .scorebar__menu')]
+          .filter((el) => { const b = el.getBoundingClientRect(); return b.bottom > window.innerHeight + 0.5 || b.top < r.top - 0.5; });
+        return { overflow: bar.scrollHeight - bar.clientHeight, outside: out.length, barH: Math.round(r.height) };
+      })()`);
+      check(`score bar is not clipped at ${w}x${h}`, clip.overflow <= 1 && clip.outside === 0, JSON.stringify(clip));
+    }
+
+    // A wide-but-short window is a desktop, not a phone: the landscape-phone rule must not fire.
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 440, deviceScaleFactor: 1, mobile: false });
+    await sleep(300);
+    const shortBar = await cdp.eval(`(() => {
+      const team = document.querySelector('.team');
+      const bar = document.querySelector('.scorebar');
+      return { teamDir: getComputedStyle(team).flexDirection, barH: Math.round(bar.getBoundingClientRect().height) };
+    })()`);
+    check('a short wide window keeps the desktop score bar', shortBar.teamDir === 'column' && shortBar.barH >= 150, JSON.stringify(shortBar));
+
+    // Resize round trip: the board must come back identical to a fresh load at that size,
+    // which is what the stale clip-path broke.
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await goto('#/home');
+    await cdp.waitFor('document.querySelectorAll(".pool").length > 0');
+    // Read in the same task as the click: the paint has attached the board, and no
+    // ResizeObserver callback can have run yet, so this proves the fit happened at paint
+    // time rather than being rescued by the observer one frame later (the phantom-cell bug).
+    await cdp.eval(`document.querySelector('.pool').click()`);
+    await cdp.waitFor('location.hash === "#/pool"');
+    // Read immediately: the paint has attached the board, and no ResizeObserver callback
+    // can have run yet.
+    const firstPaint = await cdp.eval(`(() => {
+      const b = document.querySelector('.board');
+      return b ? { clip: b.style.getPropertyValue('--clip-r'), cols: b.style.getPropertyValue('--cols') } : null;
+    })()`);
+    check('board clips its incomplete last row on first paint',
+      Boolean(firstPaint) && parseFloat(firstPaint.clip) > 0, JSON.stringify(firstPaint));
+    await sleep(250);
+    const fresh = await cdp.eval(`(() => { const b = document.querySelector('.board'); return { clip: b.style.getPropertyValue('--clip-r'), cols: b.style.getPropertyValue('--cols'), h: Math.round(b.getBoundingClientRect().height) }; })()`);
+    check('the same clip survives the first frame after paint', fresh.clip === firstPaint.clip, JSON.stringify({ firstPaint, fresh }));
+
+    const walk = [[1023, 800], [639, 900], [390, 844], [900, 760], [1440, 900]];
+    const steps = [];
+    for (const [w, h] of walk) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 700 });
+      await sleep(350);
+      steps.push(await cdp.eval(`(() => { const b = document.querySelector('.board'); return { w: ${w}, cols: b.style.getPropertyValue('--cols'), clip: b.style.getPropertyValue('--clip-r') }; })()`));
+    }
+    const lastStep = steps[steps.length - 1];
+    check('resize round trip restores the board',
+      lastStep.clip === fresh.clip && lastStep.cols === fresh.cols,
+      JSON.stringify({ fresh, lastStep }));
+    check('board columns follow the width while dragging',
+      steps[0].cols === '3' && steps[1].cols === '2' && steps[2].cols === '2' && steps[3].cols === '3',
+      JSON.stringify(steps.map((a) => `${a.w}:${a.cols}`)));
+
+    // A background tab gets no ResizeObserver ticks, so returning to it must re-fit itself.
+    await cdp.eval(`(() => { const b = document.querySelector('.board'); b.style.setProperty('--cols', '2'); b.style.setProperty('--clip-r', '999px'); })()`);
+    await cdp.eval(`document.dispatchEvent(new Event('visibilitychange'))`);
+    await sleep(250);
+    const revived = await cdp.eval(`(() => { const b = document.querySelector('.board'); return { clip: b.style.getPropertyValue('--clip-r'), cols: b.style.getPropertyValue('--cols') }; })()`);
+    check('a returning tab re-fits a stale board', revived.clip === fresh.clip && revived.cols === fresh.cols, JSON.stringify(revived));
+
+    // --- 11. target sizes across every screen
     section('Touch targets');
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await reload();
