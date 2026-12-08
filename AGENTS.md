@@ -73,12 +73,26 @@ node scripts/smoke.mjs          # 57 assertions, headless Chromium over CDP
 
 `scripts/smoke.mjs` starts its own static server, finds Chromium under `~/.cache/ms-playwright`,
 and plays the app: load without console errors, pools and board, question → answer → board,
-exhaustion, score persistence across a reload, editor create → export → delete → import,
-legacy `pools: [[…]]` import, invalid-input handling, corrupt storage, 390 px and 320 px
+exhaustion, score persistence across a reload, editor create → export → delete → import on
+`#/import`, legacy `pools: [[…]]` import, invalid-input handling, corrupt storage, 390 px and 320 px
 layouts, and touch-target sizes **at desktop and phone widths**. Never weaken an assertion to
 make it pass; fix the cause.
 
-Layout traps this suite was extended for, keep all of them:
+Editor structure, do not regress it:
+
+- **Import lives on `#/import` only.** It used to sit inside the editor, and the home entry
+  pointed at `#/editor?import=1`, which the router never understood — the entry landed on a
+  placeholder. Anything that imports goes through the import screen.
+- **Topics are flat.** No accordion, no collapsed state, no chevron: every topic renders its
+  questions directly. A flat block needs no per-topic toggle and no `openTopics` set.
+- **The topic action row must fit one line at 320 px.** Five controls (two icons, two labels,
+  a separated delete) are tight; the row wraps and the two words shorten to `Name`/`+ Frage`
+  below 381 px via `data-short`. The suite asserts one line and zero overflow at 390/320/1440.
+- **Focus after a repaint uses `setTimeout`, never `requestAnimationFrame`.** A new topic
+  opens its name field by itself; with rAF that silently never happened in a background tab.
+  The suite neutralises rAF and requires the field to open anyway.
+
+Two traps this suite was extended for, keep both:
 
 - **The score bar must never be sized from the viewport.** It carried `min-height: 30vh;
   max-height: 34vh`, which capped it below its content height, so the `−`/`+` steppers were

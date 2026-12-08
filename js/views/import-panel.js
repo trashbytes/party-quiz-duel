@@ -1,14 +1,18 @@
-// Import panel: one file picker plus one paste field, both going through the same
-// validator in store.js. Failures are named precisely and existing data is untouched.
+// #/import — the one place JSON comes in. A file picker and a paste field both go through
+// the same validator in store.js. Failures are named precisely and existing data stays
+// untouched. The editor no longer carries an import panel; this is its own screen.
 import { strings } from '../strings.js';
 import { el, actionButton, toast, savePools, state, num } from '../app.js';
 import { parseImport, importErrorMessage, newId, format } from '../store.js';
 
 const MAX_FILE = 4 * 1024 * 1024;
 
-export function importPanel() {
-  const panel = el('section', { class: 'import', id: 'import', tabindex: '-1', 'aria-labelledby': 'import-title' });
-  panel.append(el('h2', { class: 'section-head', id: 'import-title', text: strings.importTitle }));
+export function renderImport() {
+  const body = el('div', { class: 'importpage' });
+  body.append(el('p', { class: 'section-note', text: strings.importIntro }));
+
+  // No inner heading: the screen title already says "Importieren".
+  const panel = el('section', { class: 'import', id: 'import', 'aria-label': strings.importTitle });
 
   const fileInput = el('input', {
     type: 'file', accept: '.json,application/json', class: 'visually-hidden', id: 'import-file', tabindex: '-1',
@@ -17,19 +21,19 @@ export function importPanel() {
   const paste = el('textarea', {
     class: 'field field--area',
     id: 'import-paste',
-    rows: '3',
+    rows: '6',
     placeholder: strings.importPastePlaceholder,
     spellcheck: 'false',
     autocapitalize: 'off',
   });
 
   const pick = actionButton(strings.importFile, {
-    className: 'btn--ghost',
+    className: 'btn--ghost btn--lg',
     iconName: 'upload',
     onClick: () => fileInput.click(),
   });
   const submit = actionButton(strings.importAction, {
-    className: 'btn--primary',
+    className: 'btn--primary btn--lg',
     onClick: () => {
       const text = paste.value.trim();
       error.hidden = true;
@@ -68,7 +72,33 @@ export function importPanel() {
     el('div', { class: 'import__row' }, [submit]),
     error,
   );
-  return panel;
+  body.append(panel);
+
+  // A blocked download hands its JSON over through this key; show it ready to copy.
+  const pending = takePendingExport();
+  if (pending) {
+    paste.value = pending;
+    showError(error, strings.copyFailed);
+  }
+
+  return {
+    title: strings.openImport,
+    subtitle: strings.importSubtitle,
+    backTo: '#/home',
+    layout: 'page',
+    body,
+  };
+}
+
+function takePendingExport() {
+  try {
+    const value = sessionStorage.getItem('partyquizduel.export');
+    if (!value) return '';
+    sessionStorage.removeItem('partyquizduel.export');
+    return value;
+  } catch {
+    return '';
+  }
 }
 
 function showError(node, message) {
@@ -96,15 +126,4 @@ function importText(text, error, after) {
   toast(pools.length === 1 ? strings.importOkOne : format(strings.importOkMany, { n: num(pools.length) }), 'ok');
   if (after) after();
   location.hash = '#/editor';
-}
-
-/** #/editor?import=1 scrolls the panel into view once the editor has painted. */
-export function openQueuedImport() {
-  if (!location.hash.includes('import=1')) return;
-  requestAnimationFrame(() => {
-    const panel = document.getElementById('import');
-    if (!panel) return;
-    panel.scrollIntoView({ block: 'start' });
-    panel.classList.add('is-target');
-  });
 }

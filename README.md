@@ -33,9 +33,12 @@ supported path (module scripts and consistent storage behaviour).
 - The score bar at the bottom is on every screen. Tap a team name to rename it, tap the
   score to open the menu (reset points, reset game, rename teams), `−`/`+` change the score.
 - `#/editor` — own pools (create, rename, duplicate, delete, export) plus read-only
-  built-in pools with `Kopieren`. Import accepts a JSON file or pasted JSON.
-- `#/editor/pool/<id>` — topics of one own pool, expandable to their question rows.
-  Add, rename, reorder (`↑`/`↓`), edit inline, delete behind an inline confirm.
+  built-in pools with `Kopieren`. Nothing here imports; that is its own screen.
+- `#/editor/pool/<id>` — one own pool as a flat list: every topic with its questions
+  underneath, nothing collapsed. Actions carry words (`Umbenennen`, `+ Frage`); only
+  reordering and deleting stay icons because they repeat on every row.
+- `#/import` — the one place JSON comes in, reached from `Importieren` on the home screen.
+  Accepts a file or pasted JSON, keeps the file's order and never touches existing pools.
 
 Extras for keyboard users: `Escape` goes back one screen, `Space`/`Enter` triggers the
 primary action of the current screen.

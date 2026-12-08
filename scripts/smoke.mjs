@@ -420,8 +420,10 @@ async function main() {
 
     await cdp.eval('window.__smoke.button("Neues Thema").click()');
     await cdp.waitFor('document.querySelector(".topic")');
-    const editTopic = await cdp.eval('window.__smoke.all(".topic__tools button").find(b => (b.getAttribute("aria-label")||"").includes("Umbenennen"))');
-    await cdp.eval('window.__smoke.all(".topic__tools button").find(b => (b.getAttribute("aria-label")||"").includes("Umbenennen")).click()');
+    // A fresh topic already opens its name field by itself; only click if it is closed.
+    if (await cdp.eval('!document.querySelector(".topic__edit input")')) {
+      await cdp.eval('window.__smoke.all(".topic__tools button").find(b => (b.getAttribute("aria-label")||"").includes("Umbenennen")).click()');
+    }
     await cdp.waitFor('document.querySelector(".topic__edit input")');
     await cdp.eval('window.__smoke.setValue(document.querySelector(".topic__edit input"), "Hauptthema"); document.querySelector(".topic__edit input").dispatchEvent(new KeyboardEvent("keydown", {key:"Enter", bubbles:true}))');
     await cdp.waitFor('document.querySelector(".topic__name") && document.querySelector(".topic__name").textContent === "Hauptthema"', { label: 'topic renamed' });
@@ -474,8 +476,14 @@ async function main() {
     await cdp.waitFor('location.hash === "#/home"');
     check('#/home falls back to the 3 built-in pools', await cdp.eval('document.querySelectorAll(".pool").length') === 3);
 
-    // Import the exported JSON back.
+    // Import lives on its own screen now, not in the editor.
+    await goto('#/import');
+    await cdp.waitFor('document.querySelector("#import-paste")');
     await goto('#/editor');
+    await cdp.waitFor('location.hash === "#/editor" && document.querySelector(".editor__bar")');
+    check('the editor no longer carries an import panel',
+      await cdp.eval('document.querySelectorAll("#import-paste, .import").length') === 0);
+    await goto('#/import');
     await cdp.waitFor('document.querySelector("#import-paste")');
     check('the exported file exists', Boolean(download && download.text));
     await cdp.eval(`window.__smoke.setValue(document.querySelector('#import-paste'), ${JSON.stringify(download ? download.text : '')});`);
@@ -491,7 +499,10 @@ async function main() {
       JSON.stringify(imported));
     check('import generates a fresh pool id', imported.id !== newPoolId);
 
-    // Invalid input reports precisely and leaves data alone.
+    // Invalid input reports precisely and leaves data alone. A successful import navigates
+    // to #/editor, so come back to the import screen first.
+    await goto('#/import');
+    await cdp.waitFor('document.querySelector("#import-paste")');
     await cdp.eval(`window.__smoke.setValue(document.querySelector('#import-paste'), '{"pools":[{"name":"Kaputt","topics":[{"name":"X","questions":[{"question":"","answer":""}]}]}]}');`);
     await cdp.eval('window.__smoke.button("Importieren").click()');
     await cdp.waitFor('!document.querySelector(".inline-error").hidden', { label: 'import error' });
@@ -500,6 +511,8 @@ async function main() {
     check('invalid import leaves existing pools untouched', await cdp.eval('window.__partyquizduel.pools.length') === 1);
 
     // The original Electron app's quiz.json shape: { pools: [ [topic, …], … ] }.
+    await goto('#/import');
+    await cdp.waitFor('document.querySelector("#import-paste")');
     await cdp.eval(`window.__smoke.setValue(document.querySelector('#import-paste'), JSON.stringify({ pools: [[{ name: 'Alt-Thema', questions: [{ question: 'Alt?', answer: 'Ja' }] }]] }));`);
     await cdp.eval('window.__smoke.button("Importieren").click()');
     await cdp.waitFor('window.__partyquizduel.pools.length === 2', { label: 'legacy import' });
@@ -632,6 +645,55 @@ async function main() {
     const revived = await cdp.eval(`(() => { const b = document.querySelector('.board'); return { clip: b.style.getPropertyValue('--clip-r'), cols: b.style.getPropertyValue('--cols') }; })()`);
     check('a returning tab re-fits a stale board', revived.clip === fresh.clip && revived.cols === fresh.cols, JSON.stringify(revived));
 
+    // --- 10b. the editor stays usable on a phone: the topic action row must not overflow
+    section('Editor layout');
+    await cdp.eval(`localStorage.setItem('partyquizduel.pools', JSON.stringify([{ id: 'e1', name: 'Layout', topics: [{ id: 'e1t1', name: 'Ein Thema mit langem Namen', questions: [{ id: 'e1t1q1', question: 'F', answer: 'A' }] }] }]))`);
+    await reload();
+    for (const [w, h] of [[390, 844], [320, 720], [1440, 900]]) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: w < 700 });
+      await goto('#/editor/pool/e1');
+      await cdp.waitFor('document.querySelector(".topic__head")');
+      await sleep(250);
+      const head = await cdp.eval(`(() => {
+        const h = document.querySelector('.topic__head');
+        const tools = h.querySelector('.topic__tools');
+        const rows = new Set([...tools.querySelectorAll('.btn')].map((b) => Math.round(b.getBoundingClientRect().top)));
+        return { overflow: h.scrollWidth - h.clientWidth, rows: rows.size, docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+      })()`);
+      check(`topic actions fit one line without overflow at ${w} px`, head.overflow === 0 && head.rows === 1 && head.docOverflow === 0, JSON.stringify(head));
+    }
+
+    // A new topic opens its name field by itself, in a background tab too (no rAF).
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await goto('#/editor/pool/e1');
+    await cdp.waitFor('document.querySelector(".topic")');
+    await cdp.eval('window.__smoke.button("Neues Thema").click()');
+    await cdp.waitFor('document.querySelectorAll(".topic").length === 2');
+    await sleep(300);
+    const autoFocus = await cdp.eval(`(() => {
+      const fields = document.querySelectorAll('.topic__edit input');
+      return { open: fields.length, focused: document.activeElement && document.activeElement.className };
+    })()`);
+    check('a new topic opens its name field automatically', autoFocus.open === 1 && autoFocus.focused.includes('field--inline'), JSON.stringify(autoFocus));
+
+    // The headless page is always visible, so rAF fires here even though it never fires in a
+    // real background tab. Prove the scheduler survives that case: with rAF neutralised the
+    // field must still open.
+    await goto('#/editor/pool/e1');
+    await cdp.waitFor('document.querySelector(".topic")');
+    const hiddenTab = await cdp.eval(`(async () => {
+      const raf = window.requestAnimationFrame;
+      window.requestAnimationFrame = (fn) => { window.__rafCalls = (window.__rafCalls || 0) + 1; return 0; };
+      window.__smoke.button("Neues Thema").click();
+      await new Promise((r) => setTimeout(r, 250));
+      const fields = document.querySelectorAll('.topic__edit input');
+      const rafUsed = window.__rafCalls || 0;
+      window.requestAnimationFrame = raf;
+      return { open: fields.length, rafUsed };
+    })()`);
+    check('the auto-focus does not depend on requestAnimationFrame', hiddenTab.open === 1, JSON.stringify(hiddenTab));
+    await cdp.eval('localStorage.clear()');
+
     // --- 11. target sizes across every screen
     section('Touch targets');
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
@@ -693,7 +755,6 @@ async function main() {
     await reload();
     await goto('#/editor/pool/x1');
     await cdp.waitFor('document.querySelector(".topic")');
-    await cdp.eval('document.querySelector(".topic__toggle").click()');
     await cdp.waitFor('document.querySelector(".qrow")');
     const editorSmall = await cdp.eval(`(() => [...document.querySelectorAll('button')]
       .map(b => { const r = b.getBoundingClientRect(); return { label: (b.getAttribute('aria-label')||b.textContent).trim().slice(0,40), w: Math.round(r.width), h: Math.round(r.height) }; })

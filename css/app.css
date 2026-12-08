@@ -1478,6 +1478,20 @@ button.row__main:active {
 }
 
 /* import */
+.importpage {
+  display: flex;
+  flex-direction: column;
+}
+
+.importpage .section-note {
+  margin-top: 0;
+}
+
+/* Space above the block, not below it: the note belongs to the panel it introduces. */
+.importpage .import {
+  margin-top: 18px;
+}
+
 .import {
   display: flex;
   flex-direction: column;
@@ -1489,12 +1503,13 @@ button.row__main:active {
   transition: border-color var(--dur) var(--ease);
 }
 
-.import.is-target {
-  border-color: var(--accent);
-}
-
 .import .section-head {
   margin-top: 0;
+}
+
+/* No heading inside the panel any more: the screen title provides it. */
+.import {
+  padding-top: 14px;
 }
 
 .import__row {
@@ -1545,58 +1560,29 @@ button.row__main:active {
   overflow: hidden;
 }
 
+/* Flat topic block: a title line with its actions, then the questions directly below it.
+   There is no collapsed state any more, so no chevron and no toggle button. */
 .topic__head {
   display: flex;
-  align-items: stretch;
-  gap: 4px;
-  min-width: 0;
-}
-
-.topic__toggle {
-  display: flex;
   align-items: center;
-  gap: 12px;
-  flex: 1 1 auto;
+  justify-content: space-between;
+  /* Wraps instead of overflowing: on a phone the action row drops under the title. */
+  flex-wrap: wrap;
+  gap: 8px 12px;
   min-width: 0;
-  min-height: 60px;
-  padding: 10px 12px;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.topic__toggle:hover {
+  min-height: 56px;
+  padding: 8px 10px 8px 14px;
+  border-bottom: 1px solid var(--line);
   background: var(--panel-2);
 }
 
-.topic__toggle:active {
-  background: var(--accent-soft);
-}
-
-.topic__mark {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid var(--muted);
-  border-bottom: 2px solid var(--muted);
-  transform: rotate(-45deg);
-  transition: transform var(--dur) var(--ease);
-}
-
-.topic--open .topic__mark {
-  transform: rotate(45deg);
-}
-
-.topic__text {
+.topic__title {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 12px;
   min-width: 0;
+  flex: 1 1 140px;
 }
 
 .topic__name {
@@ -1617,9 +1603,68 @@ button.row__main:active {
 .topic__tools {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding-inline: 6px;
-  flex: none;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 0 1 auto;
+  margin-left: auto;
+}
+
+/* The label buttons on a topic row are compact but still finger-sized. */
+.topic__tools .btn--sm {
+  min-height: 44px;
+  padding-inline: 12px;
+  font-size: 14px;
+}
+
+/* A hairline that separates "edit this topic" from "delete this topic". */
+.topic__toolgap {
+  width: 1px;
+  height: 24px;
+  margin-inline: 2px;
+  background: var(--line);
+}
+
+/* Very narrow: the words shrink to their stems so five controls still fit one line. The
+   accessible name stays the full text (aria-label), only the visual label is shortened. */
+@media (max-width: 380px) {
+  .topic__tools .btn[data-short] .btn__label {
+    display: none;
+  }
+  .topic__tools .btn[data-short]::after {
+    content: attr(data-short);
+    font-size: 13px;
+  }
+}
+
+/* Narrow screens: the title takes its own line and the actions share one row underneath,
+   so the delete never ends up stranded alone above a question row. */
+@media (max-width: 720px) {
+  .topic__head {
+    padding: 10px 10px 10px 14px;
+  }
+  .topic__title {
+    flex: 1 1 100%;
+  }
+  .topic__tools {
+    flex: 1 1 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+    gap: 4px;
+    /* Five controls have to fit one 320 px line together: shrink the fixed bits. */
+    flex-wrap: nowrap;
+  }
+  .topic__tools .btn--sm {
+    padding-inline: 8px;
+    font-size: 13px;
+    min-height: 44px;
+  }
+  .topic__tools .btn:not(.btn--sm) {
+    min-width: 44px;
+    padding: 0 4px;
+  }
+  .topic__toolgap {
+    margin-inline: 0;
+  }
 }
 
 .topic__edit {

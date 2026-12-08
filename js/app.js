@@ -9,6 +9,7 @@ import { renderBoard, attachBoards } from './views/board.js';
 import { renderCard } from './views/card.js';
 import { renderEditor } from './views/editor.js';
 import { renderPoolEditor } from './views/pool-editor.js';
+import { renderImport } from './views/import-panel.js';
 
 // ---------- state ----------
 
@@ -274,6 +275,7 @@ function parseRoute(hash) {
       if (parts[1] === 'pool' && parts[2]) return { name: 'poolEditor', poolId: parts[2] };
       return { name: 'editor' };
     }
+    if (parts[0] === 'import') return { name: 'import' };
     return { name: 'notFound' };
   }
   return { name: 'home' };
@@ -295,6 +297,7 @@ function route() {
     case 'answer': descriptor = renderCard(routeInfo.name === 'answer'); break;
     case 'editor': descriptor = renderEditor(); break;
     case 'poolEditor': descriptor = renderPoolEditor(routeInfo.poolId); break;
+    case 'import': descriptor = renderImport(); break;
     case 'notFound': descriptor = notFoundScreen(); break;
     default: descriptor = renderHome();
   }

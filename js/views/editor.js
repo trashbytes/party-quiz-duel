@@ -1,5 +1,5 @@
-// #/editor — own pools plus the read-only built-in pools with a copy action, and the
-// import panel (file picker and paste field share one validator).
+// #/editor — the list of own pools plus the read-only built-in pools with a copy action.
+// Import lives on the home screen only; nothing here refers to it.
 import { strings } from '../strings.js';
 import {
   el, actionButton, iconButton, inlineConfirm, navigate, savePools, state, num, plural, toast,
@@ -7,41 +7,37 @@ import {
 import { getBuiltinPools } from '../builtin.js';
 import { countPool, newId, clonePool, envelope, format } from '../store.js';
 import { copyBuiltin } from './pool-editor.js';
-import { importPanel, openQueuedImport } from './import-panel.js';
 
 export function renderEditor() {
   const body = el('div', { class: 'editor' });
 
   body.append(el('div', { class: 'editor__bar' }, [
     actionButton(strings.newPool, { className: 'btn--primary', iconName: 'plusBox', onClick: createPool }),
-    actionButton(strings.exportAll, {
-      className: 'btn--ghost',
-      iconName: 'download',
-      onClick: exportAll,
-      disabled: state.pools.length === 0,
-    }),
+    state.pools.length > 0
+      ? actionButton(strings.exportAll, {
+        className: 'btn--ghost',
+        iconName: 'download',
+        onClick: exportAll,
+      })
+      : null,
   ]));
-
-  body.append(importPanel());
 
   body.append(el('h2', { class: 'section-head', text: strings.editorPools }));
   const list = el('div', { class: 'rows' });
   if (state.pools.length === 0) {
     list.append(el('div', { class: 'empty empty--editor' }, [
-      el('p', { class: 'empty__text', text: strings.editorEmpty }),
-      el('p', { class: 'empty__hint', text: strings.editorEmptyHint }),
+      el('p', { class: 'empty__text', text: strings.emptyEditorTitle }),
+      el('p', { class: 'empty__hint', text: strings.emptyEditorHint }),
     ]));
   }
   for (const pool of state.pools) list.append(poolRow(pool));
   body.append(list);
 
   body.append(el('h2', { class: 'section-head', text: strings.builtinPool }));
-  body.append(el('p', { class: 'section-note', text: strings.builtinLocked }));
+  body.append(el('p', { class: 'section-note', text: strings.builtinCopyHint }));
   const builtinList = el('div', { class: 'rows' });
   for (const pool of getBuiltinPools()) builtinList.append(builtinRow(pool));
   body.append(builtinList);
-
-  openQueuedImport();
 
   return {
     title: strings.editorTitle,
@@ -61,7 +57,7 @@ function poolRow(pool) {
   const main = el('button', {
     type: 'button',
     class: 'row__main',
-    'aria-label': `${pool.name} — ${strings.edit}`,
+    'aria-label': `${pool.name} — ${strings.openPool}`,
   }, [
     el('span', { class: 'row__name', text: pool.name }),
     el('span', { class: 'row__meta', text: counts(pool) }),
@@ -192,14 +188,21 @@ function downloadJSON(data) {
   }
 }
 
-/** Download, and when the browser blocks it, leave the JSON in the paste field instead. */
+/**
+ * Download, and when the browser blocks it, open the import screen with the JSON ready to
+ * copy. The import field used to live in this screen; it lives on its own screen now.
+ */
 function deliver(data) {
   if (downloadJSON(data)) {
     toast(strings.downloadDone, 'ok');
     return;
   }
-  const field = document.getElementById('import-paste');
-  if (field) field.value = JSON.stringify(data, null, 2);
+  try {
+    sessionStorage.setItem('partyquizduel.export', JSON.stringify(data, null, 2));
+  } catch {
+    // Nothing left to fall back to; the toast still names the problem.
+  }
+  navigate('#/import');
   toast(strings.copyFailed, 'error');
 }
 

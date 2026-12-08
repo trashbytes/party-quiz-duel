@@ -24,7 +24,7 @@ export function renderHome() {
 
   const shelf = el('nav', { class: 'shelf', 'aria-label': strings.appName }, [
     shelfItem('edit', strings.openEditor, strings.openEditorHint, () => navigate('#/editor')),
-    shelfItem('upload', strings.openImport, strings.openImportHint, () => navigate('#/editor?import=1')),
+    shelfItem('upload', strings.openImport, strings.openImportHint, () => navigate('#/import')),
   ]);
 
   return {
