@@ -175,7 +175,7 @@ function askDeletePool(row, pool) {
 // ---------- export ----------
 
 // A stable download name: a date stamp would churn the file list for no benefit.
-const ENVELOPE_FILE = 'quiz-web-export';
+const ENVELOPE_FILE = 'party-quiz-duel-export';
 
 function downloadJSON(data) {
   try {

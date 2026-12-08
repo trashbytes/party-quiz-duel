@@ -90,7 +90,7 @@ export function choosePool(poolId) {
   }
   navigate('#/pool');
   if (changed) {
-    sessionStorage.setItem('quizweb.notice', strings.poolChanged);
+    sessionStorage.setItem('partyquizduel.notice', strings.poolChanged);
   }
 }
 

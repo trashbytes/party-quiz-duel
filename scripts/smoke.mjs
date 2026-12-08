@@ -284,7 +284,7 @@ async function main() {
 
     const reload = async () => {
       await cdp.send('Page.reload', { ignoreCache: true });
-      await cdp.waitFor('window.__quizweb && document.body.dataset.screen');
+      await cdp.waitFor('window.__partyquizduel && document.body.dataset.screen');
       await cdp.eval(HELPERS);
     };
 
@@ -292,7 +292,7 @@ async function main() {
 
     // --- 1. load
     await cdp.send('Page.navigate', { url: `${BASE}/index.html#/home` });
-    await cdp.waitFor('window.__quizweb && document.querySelectorAll(".pool").length >= 3', { label: 'home with pools' });
+    await cdp.waitFor('window.__partyquizduel && document.querySelectorAll(".pool").length >= 3', { label: 'home with pools' });
     await cdp.eval(HELPERS);
     check('page loads without console error', consoleErrors.length === 0, consoleErrors.join('\n         '));
     check('page loads without failed request', failedRequests.length === 0, failedRequests.join('\n         '));
@@ -300,7 +300,7 @@ async function main() {
 
     // --- 2. home lists pools
     section('Home');
-    const builtinCount = await cdp.eval('window.__quizweb.pools.length === 0 && document.querySelectorAll(".pool").length');
+    const builtinCount = await cdp.eval('window.__partyquizduel.pools.length === 0 && document.querySelectorAll(".pool").length');
     check('#/home lists exactly the 3 built-in pools', builtinCount === 3, `found ${builtinCount}`);
     const firstPool = await cdp.eval('document.querySelectorAll(".pool")[0].querySelector(".pool__name").textContent');
     check('first pool is a built-in pool with a name', typeof firstPool === 'string' && firstPool.length > 0, firstPool);
@@ -378,16 +378,16 @@ async function main() {
 
     // --- 7. score
     section('Score');
-    const before = await cdp.eval('window.__quizweb.game.scores.team1');
+    const before = await cdp.eval('window.__partyquizduel.game.scores.team1');
     await cdp.eval('document.querySelector(".team--team1 [data-step=plus]").click()');
-    const after = await cdp.eval('window.__quizweb.game.scores.team1');
+    const after = await cdp.eval('window.__partyquizduel.game.scores.team1');
     check('"+" on team 1 increments the score', after === before + 1, `${before} -> ${after}`);
     check('score bar shows the new score', await cdp.eval('document.querySelector(".team--team1 .team__score").textContent') === String(after));
     await reload();
-    const afterReload = await cdp.eval('window.__quizweb.game.scores.team1');
+    const afterReload = await cdp.eval('window.__partyquizduel.game.scores.team1');
     check('score survives a reload', afterReload === after, `${after} -> ${afterReload}`);
     const usedAfterReload = await cdp.eval(`(() => {
-      const g = window.__quizweb.game;
+      const g = window.__partyquizduel.game;
       return Object.values(g.used).reduce((a, b) => a + b, 0);
     })()`);
     check('used-question progress survives a reload', usedAfterReload >= 3, String(usedAfterReload));
@@ -433,7 +433,7 @@ async function main() {
       document.querySelector(".qrow .field--q").blur();`);
     await sleep(150);
     const stored = await cdp.eval(`(() => {
-      const pools = JSON.parse(localStorage.getItem('quizweb.pools'));
+      const pools = JSON.parse(localStorage.getItem('partyquizduel.pools'));
       const p = pools.find(p => p.id === ${JSON.stringify(newPoolId)});
       return p ? { name: p.name, topics: p.topics.map(t => ({ name: t.name, questions: t.questions.map(q => ({ question: q.question, answer: q.answer })) })) } : null;
     })()`);
@@ -454,8 +454,8 @@ async function main() {
     if (download) {
       try { exportData = JSON.parse(download.text); } catch (error) { exportProblem = `unparsable: ${error.message}`; }
     }
-    check('single-pool export downloads a quiz-web envelope',
-      exportData && exportData.app === 'quiz-web' && exportData.version === 1
+    check('single-pool export downloads a party-quiz-duel envelope',
+      exportData && exportData.app === 'party-quiz-duel' && exportData.version === 1
         && exportData.pools.length === 1 && exportData.pools[0].name === 'Probelauf',
       exportProblem);
 
@@ -468,8 +468,8 @@ async function main() {
     await cdp.waitFor('document.querySelector(".row .confirm")', { label: 'inline delete confirm' });
     check('delete asks inline instead of with a dialog', await cdp.eval('Boolean(document.querySelector(".confirm"))'));
     await cdp.eval('window.__smoke.byText(".confirm button", "Löschen").click()');
-    await cdp.waitFor(`!window.__quizweb.pools.some(p => p.id === ${JSON.stringify(newPoolId)})`, { label: 'pool deleted' });
-    check('pool is deleted', await cdp.eval(`!JSON.parse(localStorage.getItem('quizweb.pools')).some(p => p.id === ${JSON.stringify(newPoolId)})`));
+    await cdp.waitFor(`!window.__partyquizduel.pools.some(p => p.id === ${JSON.stringify(newPoolId)})`, { label: 'pool deleted' });
+    check('pool is deleted', await cdp.eval(`!JSON.parse(localStorage.getItem('partyquizduel.pools')).some(p => p.id === ${JSON.stringify(newPoolId)})`));
     check('custom pools are gone from #/home', await cdp.eval('(() => { location.hash = "#/home"; return true; })()') === true);
     await cdp.waitFor('location.hash === "#/home"');
     check('#/home falls back to the 3 built-in pools', await cdp.eval('document.querySelectorAll(".pool").length') === 3);
@@ -480,9 +480,9 @@ async function main() {
     check('the exported file exists', Boolean(download && download.text));
     await cdp.eval(`window.__smoke.setValue(document.querySelector('#import-paste'), ${JSON.stringify(download ? download.text : '')});`);
     await cdp.eval('window.__smoke.button("Importieren").click()');
-    await cdp.waitFor('window.__quizweb.pools.length === 1', { label: 'imported pool in state' });
+    await cdp.waitFor('window.__partyquizduel.pools.length === 1', { label: 'imported pool in state' });
     const imported = await cdp.eval(`(() => {
-      const p = window.__quizweb.pools[0];
+      const p = window.__partyquizduel.pools[0];
       return { id: p.id, name: p.name, topic: p.topics[0]?.name, question: p.topics[0]?.questions[0]?.question, answer: p.topics[0]?.questions[0]?.answer };
     })()`);
     check('imported pool is equivalent to the exported one',
@@ -497,22 +497,22 @@ async function main() {
     await cdp.waitFor('!document.querySelector(".inline-error").hidden', { label: 'import error' });
     const errorText = await cdp.eval('document.querySelector(".inline-error").textContent');
     check('invalid import names the problem in German', errorText.startsWith('Ungültiges Format: ') && errorText.length > 22, errorText);
-    check('invalid import leaves existing pools untouched', await cdp.eval('window.__quizweb.pools.length') === 1);
+    check('invalid import leaves existing pools untouched', await cdp.eval('window.__partyquizduel.pools.length') === 1);
 
     // The original Electron app's quiz.json shape: { pools: [ [topic, …], … ] }.
     await cdp.eval(`window.__smoke.setValue(document.querySelector('#import-paste'), JSON.stringify({ pools: [[{ name: 'Alt-Thema', questions: [{ question: 'Alt?', answer: 'Ja' }] }]] }));`);
     await cdp.eval('window.__smoke.button("Importieren").click()');
-    await cdp.waitFor('window.__quizweb.pools.length === 2', { label: 'legacy import' });
+    await cdp.waitFor('window.__partyquizduel.pools.length === 2', { label: 'legacy import' });
     const legacy = await cdp.eval(`(() => {
-      const p = window.__quizweb.pools.find((x) => x.topics[0] && x.topics[0].name === 'Alt-Thema');
+      const p = window.__partyquizduel.pools.find((x) => x.topics[0] && x.topics[0].name === 'Alt-Thema');
       return p ? { topics: p.topics.length, topic: p.topics[0].name, question: p.topics[0].questions[0].question } : null;
     })()`);
     check('legacy pool-of-topic-arrays imports', Boolean(legacy) && legacy.topics === 1 && legacy.question === 'Alt?', JSON.stringify(legacy));
 
     // Corrupt storage degrades to defaults without throwing.
-    await cdp.eval('localStorage.setItem("quizweb.game", "{broken"); localStorage.setItem("quizweb.pools", "not json");');
+    await cdp.eval('localStorage.setItem("partyquizduel.game", "{broken"); localStorage.setItem("partyquizduel.pools", "not json");');
     await reload();
-    check('corrupt stored data degrades to defaults', await cdp.eval('window.__quizweb.game.scores.team1 === 0 && window.__quizweb.pools.length === 0'));
+    check('corrupt stored data degrades to defaults', await cdp.eval('window.__partyquizduel.game.scores.team1 === 0 && window.__partyquizduel.pools.length === 0'));
     await cdp.eval('localStorage.clear()');
 
     // --- 9. no horizontal overflow at 390x844
@@ -521,7 +521,7 @@ async function main() {
       width: 390, height: 844, deviceScaleFactor: 2, mobile: true,
     });
     await reload();
-    await cdp.eval('window.__quizweb.pools.length');
+    await cdp.eval('window.__partyquizduel.pools.length');
     const overflow = async (hash) => {
       await goto(hash);
       await sleep(200);
@@ -689,7 +689,7 @@ async function main() {
     await reload();
 
     // While the editor holds a question row, every button there must hold the floor too.
-    await cdp.eval(`localStorage.setItem('quizweb.pools', JSON.stringify([{ id: 'x1', name: 'Groesse', topics: [{ id: 'x1t1', name: 'Thema', questions: [{ id: 'x1t1q1', question: 'F', answer: 'A' }] }] }]))`);
+    await cdp.eval(`localStorage.setItem('partyquizduel.pools', JSON.stringify([{ id: 'x1', name: 'Groesse', topics: [{ id: 'x1t1', name: 'Thema', questions: [{ id: 'x1t1q1', question: 'F', answer: 'A' }] }] }]))`);
     await reload();
     await goto('#/editor/pool/x1');
     await cdp.waitFor('document.querySelector(".topic")');
@@ -733,7 +733,7 @@ async function main() {
     if (teamNameField) {
       await cdp.eval('window.__smoke.setValue(document.querySelector(".team__name-input"), "Die Roten"); document.querySelector(".team__name-input").dispatchEvent(new KeyboardEvent("keydown", {key:"Enter", bubbles:true}))');
       await cdp.waitFor('document.querySelector(".team--team1 .team__name")');
-      check('team name edits inline and saves', await cdp.eval('window.__quizweb.game.names.team1') === 'Die Roten');
+      check('team name edits inline and saves', await cdp.eval('window.__partyquizduel.game.names.team1') === 'Die Roten');
     } else {
       check('team name edits inline and saves', false, 'no inline field appeared');
     }

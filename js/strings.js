@@ -2,7 +2,7 @@
 // Adding a second language later means adding a parallel object and selecting it in app.js.
 
 export const strings = {
-  appName: 'Quiz-Web',
+  appName: 'Party-Quiz-Duel',
 
   // General
   back: 'Zurück',
@@ -84,7 +84,7 @@ export const strings = {
   importAction: 'Importieren',
   importFile: 'JSON-Datei wählen',
   importPaste: 'Oder JSON einfügen',
-  importPastePlaceholder: '{ "app": "quiz-web", "version": 1, "pools": [ … ] }',
+  importPastePlaceholder: '{ "app": "party-quiz-duel", "version": 1, "pools": [ … ] }',
   importEmpty: 'Bitte eine Datei wählen oder JSON einfügen.',
   importOkOne: '1 Pool importiert.',
   importOkMany: '{n} Pools importiert.',

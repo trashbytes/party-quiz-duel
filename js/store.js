@@ -3,11 +3,11 @@
 // reports whether the value survives a reload.
 import { strings } from './strings.js';
 
-export const KEY_POOLS = 'quizweb.pools';
-export const KEY_GAME = 'quizweb.game';
-export const KEY_UI = 'quizweb.ui';
+export const KEY_POOLS = 'partyquizduel.pools';
+export const KEY_GAME = 'partyquizduel.game';
+export const KEY_UI = 'partyquizduel.ui';
 
-const ENVELOPE_APP = 'quiz-web';
+const ENVELOPE_APP = 'party-quiz-duel';
 const ENVELOPE_VERSION = 1;
 
 // ---------- small helpers ----------

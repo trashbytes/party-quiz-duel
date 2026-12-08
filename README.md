@@ -1,4 +1,4 @@
-# Quiz-Web
+# Party-Quiz-Duel
 
 A browser quiz board for a live quiz evening with two teams. It replaces an old Electron
 desktop app: the three built-in question pools come along unchanged, and the web version
@@ -8,7 +8,7 @@ Vanilla JavaScript with native ES modules and plain CSS. No framework, no bundle
 build step, no dependencies, no backend. Everything runs in the browser; question material
 and progress never leave the device.
 
-Live: <https://trashbytes.github.io/quiz-web/> — deployed by GitHub Pages from `main`,
+Live: <https://trashbytes.github.io/party-quiz-duel/> — deployed by GitHub Pages from `main`,
 the repository root is the site root.
 
 ## How to run
@@ -50,7 +50,7 @@ overwrites or collides with an existing pool, and the order of the file is kept.
 
 ```json
 {
-  "app": "quiz-web",
+  "app": "party-quiz-duel",
   "version": 1,
   "pools": [
     {
@@ -79,9 +79,13 @@ All state lives in `localStorage`:
 
 | Key | Contents |
 |---|---|
-| `quizweb.pools` | JSON array of own pools only |
-| `quizweb.game` | `{ poolId, topicId, questionId, used: { [topicId]: n }, scores: { team1, team2 }, names: { team1, team2 } }` |
-| `quizweb.ui` | `{ lastPoolId }` — a convenience, never required to play |
+| `partyquizduel.pools` | JSON array of own pools only |
+| `partyquizduel.game` | `{ poolId, topicId, questionId, used: { [topicId]: n }, scores: { team1, team2 }, names: { team1, team2 } }` |
+| `partyquizduel.ui` | `{ lastPoolId }` — a convenience, never required to play |
+
+The keys are namespaced by the app name. Renaming the app therefore starts from empty
+storage on every device: own pools and a running game saved under an older prefix are not
+migrated, by design. Export a pool before switching if it should survive.
 
 Every read passes a normalizing validator: corrupt or foreign data degrades to defaults
 instead of throwing, and one broken key never wipes the others. Every write is caught as

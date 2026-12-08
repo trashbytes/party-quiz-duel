@@ -1,10 +1,10 @@
-# Quiz-Web
+# Party-Quiz-Duel
 
 Browser quiz board for a live quiz evening with two teams — a static replacement for an old
 Electron desktop quiz. No framework, no bundler, no build step, no dependencies, no backend:
 `index.html` plus native ES modules and plain CSS.
 
-Live: <https://trashbytes.github.io/quiz-web/>
+Live: <https://trashbytes.github.io/party-quiz-duel/>
 
 ## Data model
 
@@ -23,9 +23,9 @@ Storage (all reads pass a normalizing validator, all writes are caught, both deg
 
 | Key | Contents |
 |---|---|
-| `quizweb.pools` | own pools only (`custom: true`) |
-| `quizweb.game` | `{ poolId, topicId, questionId, used: { [topicId]: n }, scores, names }` |
-| `quizweb.ui` | `{ lastPoolId }` — convenience only |
+| `partyquizduel.pools` | own pools only (`custom: true`) |
+| `partyquizduel.game` | `{ poolId, topicId, questionId, used: { [topicId]: n }, scores, names }` |
+| `partyquizduel.ui` | `{ lastPoolId }` — convenience only |
 
 `used[topicId]` is a **count**, not a set: questions are asked in authored order and the next
 question is the first one not yet counted. A question is counted the moment its card is shown.
@@ -39,7 +39,7 @@ shape goes through the same validator in `js/store.js`; imported pools get fresh
 the file's order.
 
 ```json
-{ "app": "quiz-web", "version": 1, "pools": [
+{ "app": "party-quiz-duel", "version": 1, "pools": [
   { "name": "Mein Pool", "custom": true, "topics": [
     { "name": "Astronomie", "questions": [
       { "question": "Welcher Planet ist der Sonne am nächsten?", "answer": "Merkur" } ] } ] } ] }

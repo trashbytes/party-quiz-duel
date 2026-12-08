@@ -23,8 +23,8 @@ export function renderBoard() {
   }
 
   // A notice set by pool selection is shown once, inline, and then dropped.
-  const notice = sessionStorage.getItem('quizweb.notice');
-  if (notice) sessionStorage.removeItem('quizweb.notice');
+  const notice = sessionStorage.getItem('partyquizduel.notice');
+  if (notice) sessionStorage.removeItem('partyquizduel.notice');
 
   const { topics: topicCount, questions: questionCount } = countPool(pool);
   const board = el('div', { class: 'board', role: 'list' });

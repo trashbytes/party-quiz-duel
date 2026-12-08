@@ -611,7 +611,7 @@ export function start() {
     route();
     // Pools changed in another tab: adopt them instead of overwriting on the next save.
     window.addEventListener('storage', (event) => {
-      if (event.key === 'quizweb.pools') {
+      if (event.key === 'partyquizduel.pools') {
         state.pools = store.loadPools();
         route();
       }
@@ -635,7 +635,7 @@ start();
 
 // Expose a narrow hook for the smoke script, nothing else is exported globally.
 if (typeof window !== 'undefined') {
-  window.__quizweb = {
+  window.__partyquizduel = {
     get game() { return state.game; },
     get pools() { return state.pools; },
     get route() { return state.route; },
