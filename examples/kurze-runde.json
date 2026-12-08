@@ -1,0 +1,382 @@
+{
+  "app": "party-quiz-duel",
+  "version": 1,
+  "pools": [
+    {
+      "name": "Beispiel: Kurze Runde",
+      "custom": true,
+      "topics": [
+        {
+          "name": "Allgemeinwissen",
+          "questions": [
+            {
+              "question": "Nenne ein anderes Wort für Kältesteppen",
+              "answer": "Tundra"
+            },
+            {
+              "question": "Wie heißt die chemische Formel für Salz?",
+              "answer": "NaCl"
+            },
+            {
+              "question": "Wie hiess der erste amerikanische Präsident?",
+              "answer": "Washington"
+            },
+            {
+              "question": "Wer erfand die erste wirklich brauchbare Dampfmaschine?",
+              "answer": "James Watt"
+            },
+            {
+              "question": "Wer erfand das Schaltgetriebe?",
+              "answer": "Leonardo da Vinci"
+            },
+            {
+              "question": "Wie heisst der bekannteste Park Londons?",
+              "answer": "Hyde Park"
+            },
+            {
+              "question": "Wo lebten die Inkas?",
+              "answer": "Peru"
+            },
+            {
+              "question": "Wann wurde die UNO gegründet?",
+              "answer": "1945"
+            },
+            {
+              "question": "Welche Farbe hat die Warnflagge bei Autorennen?",
+              "answer": "Gelb"
+            },
+            {
+              "question": "Welcher Vogel kann 50km/h laufen?",
+              "answer": "Strauss"
+            }
+          ]
+        },
+        {
+          "name": "Tiere",
+          "questions": [
+            {
+              "question": "Was ist ein Bison?",
+              "answer": "Büffel"
+            },
+            {
+              "question": "Was für ein Tier ist der Koala?",
+              "answer": "Beuteltier"
+            },
+            {
+              "question": "Wie heißt die männliche Biene?",
+              "answer": "Drohne"
+            },
+            {
+              "question": "Legen sich Pferde zum schlafen hin?",
+              "answer": "Ja"
+            },
+            {
+              "question": "Wie viele Zitzen hat das Euter einer Kuh?",
+              "answer": "4"
+            },
+            {
+              "question": "Welches ist das einzige Säugetier mit vier Knien?",
+              "answer": "Elefant"
+            },
+            {
+              "question": "Wie viele Zähne hat der Blauwahl?",
+              "answer": "0"
+            },
+            {
+              "question": "Was speichern Kamele in ihren Höckern?",
+              "answer": "Fett"
+            },
+            {
+              "question": "Was für ein Tier ist die Harpyie?",
+              "answer": "Raubvogel"
+            },
+            {
+              "question": "Welcher Vogel kann 50km/h laufen?",
+              "answer": "Strauss"
+            }
+          ]
+        },
+        {
+          "name": "Märchen",
+          "questions": [
+            {
+              "question": "Wie hieß die Lokomotive von Jim Knopf?",
+              "answer": "Emma"
+            },
+            {
+              "question": "Woran erkennt der Prinz seine Braut? (Aschenputtel)",
+              "answer": "Der gläserne Schuh passt."
+            },
+            {
+              "question": "Bei welchem Märchen fallen Goldmünzen vom Himmel?",
+              "answer": "Sterntaler"
+            },
+            {
+              "question": "Wie heißt der Glücksvogel in Entenhausen?",
+              "answer": "Gustav Gans"
+            },
+            {
+              "question": "Welches Tier steht bei den Bremer Stadtmusikanten in der Mitte?",
+              "answer": "Keines, es gibt gar keine Mitte. Esel, Hund, Katze und Hahn."
+            }
+          ]
+        },
+        {
+          "name": "Bibel",
+          "questions": [
+            {
+              "question": "Wessen Wand wurde durch eine schreibende Hand verunziert?",
+              "answer": "Belsazar"
+            },
+            {
+              "question": "Wie viele Menschen überlebten die Sintflut?",
+              "answer": "8"
+            },
+            {
+              "question": "Wie hieß die Königin, die Elia verfolgte?",
+              "answer": "Isebel"
+            },
+            {
+              "question": "Wen sollen wir segnen?",
+              "answer": "Die, die uns verfluchen"
+            },
+            {
+              "question": "Welchen Beruf übte der Mann aus, der Jesus bat seinen Knecht gesund zu machen?",
+              "answer": "Soldat"
+            }
+          ]
+        },
+        {
+          "name": "Bibel",
+          "questions": [
+            {
+              "question": "Wessen Wand wurde durch eine schreibende Hand verunziert?",
+              "answer": "Belsazar"
+            },
+            {
+              "question": "Wie viele Menschen überlebten die Sintflut?",
+              "answer": "8"
+            },
+            {
+              "question": "Wie hieß die Königin, die Elia verfolgte?",
+              "answer": "Isebel"
+            },
+            {
+              "question": "Wen sollen wir segnen?",
+              "answer": "Die, die uns verfluchen"
+            },
+            {
+              "question": "Welchen Beruf übte der Mann aus, der Jesus bat seinen Knecht gesund zu machen?",
+              "answer": "Soldat"
+            }
+          ]
+        },
+        {
+          "name": "Erdkunde",
+          "questions": [
+            {
+              "question": "Wie lang ist ein Zentimeter auf einer 1:25.000 Karte in Realität?",
+              "answer": "250m"
+            },
+            {
+              "question": "Wie heißt der höchste Berg Europas?",
+              "answer": "Montblanc"
+            },
+            {
+              "question": "Wie heißen die stark verzweigten Meeresbuchten an der norwegischen Küste?",
+              "answer": "Fjorde"
+            },
+            {
+              "question": "Welches Gebirge trennt Europa und Asien?",
+              "answer": "Ural"
+            },
+            {
+              "question": "Wie viele Bundesländer hat Deutschland?",
+              "answer": "16"
+            }
+          ]
+        },
+        {
+          "name": "Sport",
+          "questions": [
+            {
+              "question": "Was ist ein Dekathlon?",
+              "answer": "Zehnkampf"
+            },
+            {
+              "question": "Welches Sportgerät wiegt nur 2.5 Gramm?",
+              "answer": "Ping Pong Ball"
+            },
+            {
+              "question": "Welches ist die letzte Disziplin beim Zehnkampf?",
+              "answer": "1500m Lauf"
+            },
+            {
+              "question": "Welcher Boxer wurde erstmals durch einen unterklassigen Gegner besiegt?",
+              "answer": "Muhammed Ali"
+            },
+            {
+              "question": "Wie heisst das Fussballstadion von Real Madrid?",
+              "answer": "Santiago Bernabéu"
+            },
+            {
+              "question": "Was symbolisieren die fünf Ringe der Olympiafahne?",
+              "answer": "Die 5 Kontinente"
+            },
+            {
+              "question": "Wie nennt man eine Reitsport-Mannschaft?",
+              "answer": "Crew"
+            },
+            {
+              "question": "Zu welcher Sportart gehört der Begriff „Damengambil“?",
+              "answer": "Schach"
+            },
+            {
+              "question": "Wer wurde fünfmal Formal-1 Weltmeister?",
+              "answer": "Juan Manuel Fangio"
+            },
+            {
+              "question": "Joe DiMaggio war der Ehemann von Marilyn Monroe und Spitzensportler in welcher Sportart?",
+              "answer": "Base-Ball"
+            }
+          ]
+        },
+        {
+          "name": "Berühmtheiten",
+          "questions": [
+            {
+              "question": "Wer erfand den Blitzableiter?",
+              "answer": "Benjamin Franklin"
+            },
+            {
+              "question": "Wer bekam den Nobelpreis zwei Mal?",
+              "answer": "Marie Curie"
+            },
+            {
+              "question": "Welcher Regisseur ist bekannt dafür, dass er in seinen eigenen Filmen jeweils selber kurz auftritt?",
+              "answer": "Alfred Hitchcock"
+            },
+            {
+              "question": "Wer schrieb das Kinderbuch „Pippi Langstrumpf“?",
+              "answer": "Astrid Lindgren"
+            },
+            {
+              "question": "Welcher amerikanische Präsident billigte den Abwurf der Hiroshima-Bombe?",
+              "answer": "Harry S. Truman"
+            },
+            {
+              "question": "Welcher Tennisspieler gewann als jüngster Spieler in Wimbledon?",
+              "answer": "Boris Becker"
+            },
+            {
+              "question": "Wer war Dirigent bei der Erstaufführung der Oper “Die Zauberflöte“?",
+              "answer": "Mozart"
+            },
+            {
+              "question": "Wie heisst der aus Jamaika stammende Begründer der Reggae-Musik?",
+              "answer": "Bob Marley"
+            },
+            {
+              "question": "Wer malte das Bild “Die sixtinische Madonna“?",
+              "answer": "Raffael"
+            },
+            {
+              "question": "Welcher US-Präsident erhielt den Pulitzer-Preis?",
+              "answer": "John F. Kennedy"
+            }
+          ]
+        },
+        {
+          "name": "Lehren",
+          "questions": [
+            {
+              "question": "Lehre des Glaubens",
+              "answer": "Dogmatik"
+            },
+            {
+              "question": "Lehre des Schalls",
+              "answer": "Akustik"
+            },
+            {
+              "question": "Lehre des Wetters",
+              "answer": "Meteorologie"
+            },
+            {
+              "question": "Lehre des Altertums",
+              "answer": "Archäologie"
+            },
+            {
+              "question": "Lehre der Schiffahrt",
+              "answer": "Nautik"
+            },
+            {
+              "question": "Lehre der Sternenkunde",
+              "answer": "Astronomie"
+            },
+            {
+              "question": "Lehre der Zeit",
+              "answer": "Chronologie"
+            },
+            {
+              "question": "Lehre des Ackerbaus",
+              "answer": "Agronomie"
+            },
+            {
+              "question": "Lehre der Zerlegung",
+              "answer": "Anatomie"
+            },
+            {
+              "question": "Lehre der Gottheiten",
+              "answer": "Mythologie"
+            }
+          ]
+        },
+        {
+          "name": "Fremdwörter",
+          "questions": [
+            {
+              "question": "Was ist eine Enzyklika?",
+              "answer": "Ein päpstliches Rundschreiben"
+            },
+            {
+              "question": "Ist etwas burlesk, dann ist es ...",
+              "answer": "witzig, komisch, spaßig, possenhaft, amüsant"
+            },
+            {
+              "question": "Was bedeutet \"Serif\"?",
+              "answer": "Kleiner Querstrich am oberen oder unteren Ende von Buchstaben"
+            },
+            {
+              "question": "Redigieren bedeutet, ...",
+              "answer": "... einen Text zu bearbeiten."
+            },
+            {
+              "question": "Was ist eine Reprise?",
+              "answer": "Eine Wiederholung in der Musik."
+            },
+            {
+              "question": "Wenn etwas obsolet ist, dann ist es ...",
+              "answer": "... veraltet."
+            },
+            {
+              "question": "Wenn sich etwas ergänzt, ist es ...",
+              "answer": "... komplementär."
+            },
+            {
+              "question": "Preziosen sind ...",
+              "answer": "Kostbarkeiten und Geschmeide"
+            },
+            {
+              "question": "Ein Oxymoron ist ... ",
+              "answer": "... die Zusammenstellung zweier sich widersprechender Dinge in einem."
+            },
+            {
+              "question": "Ist man indigniert, ist man ...",
+              "answer": "... peinlich berührt."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

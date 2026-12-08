@@ -14,10 +14,11 @@ Topic   { id, name, questions: [Question] }
 Question{ id, question, answer }
 ```
 
-Built-in pools are wrapped at load time from `data/builtin-pools.js` with generated ids
-(`b1`, `b1t3`, `b1t3q7`) and `custom: false`; they are never written back. `data/builtin-pools.js`
-is generated source data (25 topics, 290 questions) — do not edit it by hand, and do not
-derive UI structure from it.
+**The app ships no question material.** Every pool in `state.pools` was created in the editor
+or imported; there is no built-in list, no read-only tier and no copy-to-own action, and a
+fresh install must render the empty home state. Sample sets live in `examples/` as plain JSON
+for the importer — nothing in `js/` may read that directory, and a change there needs no code
+change. Every pool, topic and question carries a UUID.
 
 Storage (all reads pass a normalizing validator, all writes are caught, both degrade silently):
 

@@ -2,7 +2,6 @@
 // menu sheet, toasts, page-level helpers and the keyboard extras.
 import { strings } from './strings.js';
 import { icon } from './icons.js';
-import { getBuiltinPools } from './builtin.js';
 import * as store from './store.js';
 import { renderHome } from './views/home.js';
 import { renderBoard, attachBoards } from './views/board.js';
@@ -14,7 +13,7 @@ import { renderImport } from './views/import-panel.js';
 // ---------- state ----------
 
 export const state = {
-  pools: [],        // custom pools only
+  pools: [],        // every pool in the app is one the user owns or imported
   game: store.defaultGame(),
   ui: {},
   route: { name: 'home' },
@@ -22,11 +21,11 @@ export const state = {
 };
 
 export function allPools() {
-  return [...state.pools, ...getBuiltinPools()];
+  return state.pools;
 }
 
 export function findPool(id) {
-  return allPools().find((p) => p.id === id) || null;
+  return state.pools.find((p) => p.id === id) || null;
 }
 
 export function findTopic(poolId, topicId) {

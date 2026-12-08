@@ -41,9 +41,9 @@ Pixel Quiz asks one player to guess a pixelated photo. This is the other half of
 
 Confirmed:
 
-1. **Built-in pools.** The three pools of the original app, unchanged: pool 1 with 13 topics (10 questions each), pool 2 with 2 topics (40 questions each), pool 3 with 10 topics (5 to 10 questions each). 25 topics, 290 questions in total. Source data is `data/builtin-pools.js`.
-2. **Built-ins are read-only.** A built-in pool can be copied into a user pool in one action; the copy is then fully editable.
-3. **User pools** live in `localStorage` and are created, renamed, duplicated and deleted in the app.
+1. **No shipped questions.** The app contains no question material. A fresh install starts with an empty pool list and a home screen that says what to do next; every pool is one the user created or imported. There is no read-only tier and no copy action.
+2. **Example sets live in the repository**, under `examples/`, as plain JSON for the importer. The app never reads them; a first-time user reaches them through **Importieren**.
+3. **Pools** live in `localStorage` and are created, renamed, duplicated and deleted in the app.
 4. **Editor**: topics and their questions can be created, edited, reordered and deleted. Question and answer are free text.
 5. **JSON import/export**: export one pool or all user pools; import a JSON file or pasted JSON. Invalid input is rejected with a readable message and never destroys existing data.
 6. **Flow**: pool selection → topic board → question card → answer reveal → back to the board. A topic shows how many of its questions are already used and cannot be opened again once exhausted.
@@ -51,7 +51,7 @@ Confirmed:
 8. **Two teams, names editable, score persisted** for the current evening. Points are given with explicit `+` / `−` buttons; each press is one point. A reset clears both scores.
 9. **Everything is touch-first**: no interaction depends on right-click, hover or a keyboard. Primary targets are at least 56 px, secondary at least 44 px. Works in portrait and landscape without horizontal scrolling.
 10. **No backend, no telemetry, no external fonts or assets.** All storage is local. The app must keep working when opened from a plain static file server.
-11. **UI language is German** (the question material is German). Strings live in one place so a second language can be added later.
+11. **UI language is German.** Strings live in one place so a second language can be added later.
 12. Everything the user sees survives a reload: scores, used questions of the running game, own pools, team names.
 
 Explicitly undecided: deployment target beyond GitHub Pages, question-set sharing beyond file export, any multi-device or online play.
@@ -62,7 +62,7 @@ Belongs to the trashbytes family of apps. The sibling app Pixel Quiz sets the vi
 
 ## Evidence on Hand
 
-- `data/builtin-pools.js`: the real question material, taken from the original app's `quiz.json`.
+- `examples/`: three ready-made question sets taken from the original app's `quiz.json` (25 topics, 290 questions in total), as JSON files the importer accepts, plus a README that documents the format.
 - `.reference/`: the original Electron app's files (`index.html`, `renderer.js`, `styles.css`, `main.js`, `quiz.json`) for behaviour reference only. They are not to be shipped or copied.
 
 ## Product Principles

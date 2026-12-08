@@ -4,11 +4,9 @@
 // here, so they cannot be edited.
 import { strings } from '../strings.js';
 import {
-  el, actionButton, iconButton, inlineConfirm, toast, savePools, state, num, plural,
+  el, actionButton, iconButton, inlineConfirm, savePools, state, num, plural,
 } from '../app.js';
-import { isBuiltinPoolId } from '../builtin.js';
 import { newId, countPool, format } from '../store.js';
-import { uniquePoolName } from './editor.js';
 
 /**
  * Runs the callback once the DOM of the current paint exists.
@@ -25,13 +23,13 @@ function afterPaint(fn) {
 export function renderPoolEditor(poolId) {
   const pool = state.pools.find((p) => p.id === poolId) || null;
 
-  if (!pool || isBuiltinPoolId(poolId)) {
+  if (!pool) {
     return {
       title: strings.editorTitle,
       backTo: '#/editor',
       layout: 'page',
       body: el('div', { class: 'centered' }, [
-        el('p', { class: 'lead', text: strings.builtinLocked }),
+        el('p', { class: 'lead', text: strings.poolMissing }),
         actionButton(strings.editorBack, {
           className: 'btn--primary btn--lg',
           'data-primary': 'true',
@@ -307,21 +305,4 @@ function askDeleteQuestion(row, pool, topic, question) {
     },
     onCancel: () => repaint(pool.id),
   });
-}
-
-/** Copies a built-in pool into an editable own pool; the editor's built-in rows call this. */
-export function copyBuiltin(pool) {
-  const clone = JSON.parse(JSON.stringify(pool));
-  const copy = { ...clone, name: uniquePoolName(clone.name, true), custom: true, id: newId() };
-  copy.topics = clone.topics.map((t) => ({
-    ...t,
-    id: newId(),
-    questions: t.questions.map((q) => ({ ...q, id: newId() })),
-  }));
-  state.pools.unshift(copy);
-  savePools();
-  toast(format(strings.copiedPool, { name: copy.name }), 'ok');
-  // Copying adds a row to the editor list: repaint it.
-  window.dispatchEvent(new HashChangeEvent('hashchange'));
-  repaint(copy.id);
 }

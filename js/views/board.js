@@ -47,9 +47,7 @@ export function renderBoard() {
   if (pool.topics.length === 0) {
     body.append(el('div', { class: 'empty empty--pool' }, [
       el('p', { class: 'empty__text', text: strings.emptyPool }),
-      pool.custom
-        ? navButton(strings.emptyPoolAction, `#/editor/pool/${pool.id}`, 'btn--primary')
-        : null,
+      navButton(strings.emptyPoolAction, `#/editor/pool/${pool.id}`, 'btn--primary'),
     ]));
   } else {
     body.append(board);

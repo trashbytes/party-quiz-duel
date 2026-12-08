@@ -1,12 +1,10 @@
-// #/editor — the list of own pools plus the read-only built-in pools with a copy action.
-// Import lives on the home screen only; nothing here refers to it.
+// #/editor — the list of the user's pools. Import lives on its own screen; nothing here
+// refers to it. The app ships no question material, so there is nothing to copy either.
 import { strings } from '../strings.js';
 import {
   el, actionButton, iconButton, inlineConfirm, navigate, savePools, state, num, plural, toast,
 } from '../app.js';
-import { getBuiltinPools } from '../builtin.js';
 import { countPool, newId, clonePool, envelope, format } from '../store.js';
-import { copyBuiltin } from './pool-editor.js';
 
 export function renderEditor() {
   const body = el('div', { class: 'editor' });
@@ -32,12 +30,6 @@ export function renderEditor() {
   }
   for (const pool of state.pools) list.append(poolRow(pool));
   body.append(list);
-
-  body.append(el('h2', { class: 'section-head', text: strings.builtinPool }));
-  body.append(el('p', { class: 'section-note', text: strings.builtinCopyHint }));
-  const builtinList = el('div', { class: 'rows' });
-  for (const pool of getBuiltinPools()) builtinList.append(builtinRow(pool));
-  body.append(builtinList);
 
   return {
     title: strings.editorTitle,
@@ -70,24 +62,6 @@ function poolRow(pool) {
     iconButton('download', `${pool.name} — ${strings.exportAction}`, { className: 'btn--ghost', onClick: () => exportPool(pool) }),
     iconButton('trash', `${pool.name} — ${strings.delete}`, { className: 'btn--ghost btn--danger-ghost', onClick: () => askDeletePool(row, pool) }),
   ]));
-  return row;
-}
-
-function builtinRow(pool) {
-  const row = el('div', { class: 'row row--builtin' });
-  const main = el('div', { class: 'row__main row__main--static' }, [
-    el('span', { class: 'row__name', text: pool.name }),
-    el('span', { class: 'row__meta', text: counts(pool) }),
-  ]);
-  const tools = el('div', { class: 'row__tools' }, [
-    actionButton(strings.copyAction, {
-      className: 'btn--ghost btn--sm',
-      iconName: 'copy',
-      'aria-label': `${pool.name} — ${strings.copyAction}`,
-      onClick: () => copyBuiltin(pool),
-    }),
-  ]);
-  row.append(main, tools);
   return row;
 }
 

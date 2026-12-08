@@ -1455,10 +1455,6 @@ button.row__main:active {
   flex: none;
 }
 
-.row--builtin .row__name {
-  color: var(--muted);
-}
-
 .confirm {
   display: flex;
   flex-wrap: wrap;

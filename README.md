@@ -1,8 +1,12 @@
 # Party-Quiz-Duel
 
 A browser quiz board for a live quiz evening with two teams. It replaces an old Electron
-desktop app: the three built-in question pools come along unchanged, and the web version
-adds an editor for own questions, JSON import/export and browser-side persistence.
+desktop app, keeps that app's flow, and adds an editor for own questions, JSON import/export
+and browser-side persistence.
+
+The app ships **no questions**. A fresh install starts empty; question sets come from the
+editor or from a JSON file. Three ready-made sets live in [`examples/`](examples/) and reach
+the app through **Importieren**.
 
 Vanilla JavaScript with native ES modules and plain CSS. No framework, no bundler, no
 build step, no dependencies, no backend. Everything runs in the browser; question material
@@ -32,8 +36,8 @@ supported path (module scripts and consistent storage behaviour).
   `Weiter` returns to the board.
 - The score bar at the bottom is on every screen. Tap a team name to rename it, tap the
   score to open the menu (reset points, reset game, rename teams), `−`/`+` change the score.
-- `#/editor` — own pools (create, rename, duplicate, delete, export) plus read-only
-  built-in pools with `Kopieren`. Nothing here imports; that is its own screen.
+- `#/editor` — your pools (create, rename, duplicate, delete, export). Nothing here
+  imports; that is its own screen.
 - `#/editor/pool/<id>` — one own pool as a flat list: every topic with its questions
   underneath, nothing collapsed. Actions carry words (`Umbenennen`, `+ Frage`); only
   reordering and deleting stay icons because they repeat on every row.
@@ -111,10 +115,10 @@ trip that has to restore the exact layout of a fresh load.
 
 ## Assumptions
 
-- **Built-in pool names.** The source data carries no pool names, so the three built-in
-  pools are shown as `Fragenpool 1`–`3`. Their topic names and questions are unchanged.
-  The source file is generated; the app only reads it, never edits it.
-- **Ids.** Built-ins get stable ids (`b1`, `b1t3`, `b1t3q7`); all own data uses UUIDs.
+- **No shipped questions.** An empty app is the default state, and the home screen says so.
+  `examples/` holds sample sets and the format reference; the app never reads that directory.
+- **Ids.** Every pool, topic and question gets a UUID, whether it was created in the editor or
+  imported. Imports always receive fresh ids, so nothing can collide with an existing pool.
 - **"Used" is a count per topic.** Questions are asked in authored order; the next
   question of a topic is the first one not yet counted. A question is counted the moment
   its question card is shown, and `questionId` remembers it so the answer reveal and a

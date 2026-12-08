@@ -4,6 +4,7 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { readFile, readdir, mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { existsSync } from 'node:fs';
 import { extname, join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -290,27 +291,46 @@ async function main() {
 
     const pageErrors = [];
 
-    // --- 1. load
+    // --- 1. load. A fresh install has no question material at all: no pools, no errors.
     await cdp.send('Page.navigate', { url: `${BASE}/index.html#/home` });
-    await cdp.waitFor('window.__partyquizduel && document.querySelectorAll(".pool").length >= 3', { label: 'home with pools' });
+    await cdp.waitFor('window.__partyquizduel && document.body.dataset.screen === "home"', { label: 'home' });
     await cdp.eval(HELPERS);
     check('page loads without console error', consoleErrors.length === 0, consoleErrors.join('\n         '));
     check('page loads without failed request', failedRequests.length === 0, failedRequests.join('\n         '));
     check('app mounted at #/home', await cdp.eval('location.hash') === '#/home');
 
-    // --- 2. home lists pools
+    // --- 2. the app ships no question material
     section('Home');
-    const builtinCount = await cdp.eval('window.__partyquizduel.pools.length === 0 && document.querySelectorAll(".pool").length');
-    check('#/home lists exactly the 3 built-in pools', builtinCount === 3, `found ${builtinCount}`);
-    const firstPool = await cdp.eval('document.querySelectorAll(".pool")[0].querySelector(".pool__name").textContent');
-    check('first pool is a built-in pool with a name', typeof firstPool === 'string' && firstPool.length > 0, firstPool);
+    const shipped = await cdp.eval('({ state: window.__partyquizduel.pools.length, cards: document.querySelectorAll(".pool").length })');
+    check('a fresh app has no pools (nothing is shipped)', shipped.state === 0 && shipped.cards === 0, JSON.stringify(shipped));
+    check('the empty home explains what to do next', await cdp.eval(`(() => {
+      const t = document.querySelector('.empty--home');
+      return t ? t.textContent : 'no empty state';
+    })()`) !== 'no empty state');
+
+    // Load the repository's examples through the real import screen: that is the only way
+    // question material enters the app.
+    const exampleNames = ['breites-quiz', 'bibel-testament', 'kurze-runde'];
+    for (const name of exampleNames) {
+      const text = readFileSync(join(root, 'examples', `${name}.json`), 'utf8');
+      await goto('#/import');
+      await cdp.waitFor('document.querySelector("#import-paste")');
+      await cdp.eval(`window.__smoke.setValue(document.querySelector('#import-paste'), ${JSON.stringify(text)})`);
+      await cdp.eval('window.__smoke.button("Importieren").click()');
+      await cdp.waitFor(`window.__partyquizduel.pools.length === ${exampleNames.indexOf(name) + 1}`, { label: `import ${name}` });
+    }
+    await goto('#/home');
+    await cdp.waitFor('document.querySelectorAll(".pool").length === 3');
+    check('the three examples import into three playable pools', await cdp.eval('window.__partyquizduel.pools.length === 3'));
+    const names = await cdp.eval('[...document.querySelectorAll(".pool__name")].map(n => n.textContent)');
+    check('every pool shows the name from its file', names.every((n) => n.startsWith('Beispiel:')), JSON.stringify(names));
 
     // --- 3. board
     section('Board');
-    await cdp.eval('document.querySelectorAll(".pool")[0].click()');
+    await cdp.eval('[...document.querySelectorAll(".pool")].find(p => p.textContent.includes("Breites Quiz")).click()');
     await cdp.waitFor('location.hash === "#/pool" && document.querySelectorAll(".tile").length');
     const tiles = await cdp.eval('document.querySelectorAll(".tile").length');
-    check('opening pool 1 shows 13 topic tiles', tiles === 13, `found ${tiles}`);
+    check('opening the broad example shows 13 topic tiles', tiles === 13, `found ${tiles}`);
     check('board tiles are at least 56 px tall', await cdp.eval('Math.min(...[...document.querySelectorAll(".tile")].map(t => t.getBoundingClientRect().height)) >= 56'));
 
     // --- 4 & 5. question -> answer -> board
@@ -343,7 +363,7 @@ async function main() {
     section('Exhaustion');
     await goto('#/home');
     await cdp.waitFor('document.querySelectorAll(".pool").length === 3');
-    await cdp.eval('document.querySelectorAll(".pool")[2].click()');
+    await cdp.eval('[...document.querySelectorAll(".pool")].find(p => p.textContent.includes("Kurze Runde")).click()');
     await cdp.waitFor('location.hash === "#/pool" && document.querySelectorAll(".tile").length === 10');
     check('opening pool 3 shows its 10 topic tiles', await cdp.eval('document.querySelectorAll(".tile").length') === 10);
     const five = await cdp.eval(`(() => {
@@ -474,7 +494,7 @@ async function main() {
     check('pool is deleted', await cdp.eval(`!JSON.parse(localStorage.getItem('partyquizduel.pools')).some(p => p.id === ${JSON.stringify(newPoolId)})`));
     check('custom pools are gone from #/home', await cdp.eval('(() => { location.hash = "#/home"; return true; })()') === true);
     await cdp.waitFor('location.hash === "#/home"');
-    check('#/home falls back to the 3 built-in pools', await cdp.eval('document.querySelectorAll(".pool").length') === 3);
+    check('the three example pools remain on #/home', await cdp.eval('document.querySelectorAll(".pool").length') === 3);
 
     // Import lives on its own screen now, not in the editor.
     await goto('#/import');
@@ -488,9 +508,9 @@ async function main() {
     check('the exported file exists', Boolean(download && download.text));
     await cdp.eval(`window.__smoke.setValue(document.querySelector('#import-paste'), ${JSON.stringify(download ? download.text : '')});`);
     await cdp.eval('window.__smoke.button("Importieren").click()');
-    await cdp.waitFor('window.__partyquizduel.pools.length === 1', { label: 'imported pool in state' });
+    await cdp.waitFor('window.__partyquizduel.pools.length === 4', { label: 'imported pool in state' });
     const imported = await cdp.eval(`(() => {
-      const p = window.__partyquizduel.pools[0];
+      const p = window.__partyquizduel.pools.find(x => x.name === 'Probelauf');
       return { id: p.id, name: p.name, topic: p.topics[0]?.name, question: p.topics[0]?.questions[0]?.question, answer: p.topics[0]?.questions[0]?.answer };
     })()`);
     check('imported pool is equivalent to the exported one',
@@ -508,14 +528,14 @@ async function main() {
     await cdp.waitFor('!document.querySelector(".inline-error").hidden', { label: 'import error' });
     const errorText = await cdp.eval('document.querySelector(".inline-error").textContent');
     check('invalid import names the problem in German', errorText.startsWith('Ungültiges Format: ') && errorText.length > 22, errorText);
-    check('invalid import leaves existing pools untouched', await cdp.eval('window.__partyquizduel.pools.length') === 1);
+    check('invalid import leaves existing pools untouched', await cdp.eval('window.__partyquizduel.pools.length') === 4);
 
     // The original Electron app's quiz.json shape: { pools: [ [topic, …], … ] }.
     await goto('#/import');
     await cdp.waitFor('document.querySelector("#import-paste")');
     await cdp.eval(`window.__smoke.setValue(document.querySelector('#import-paste'), JSON.stringify({ pools: [[{ name: 'Alt-Thema', questions: [{ question: 'Alt?', answer: 'Ja' }] }]] }));`);
     await cdp.eval('window.__smoke.button("Importieren").click()');
-    await cdp.waitFor('window.__partyquizduel.pools.length === 2', { label: 'legacy import' });
+    await cdp.waitFor('window.__partyquizduel.pools.length === 5', { label: 'legacy import' });
     const legacy = await cdp.eval(`(() => {
       const p = window.__partyquizduel.pools.find((x) => x.topics[0] && x.topics[0].name === 'Alt-Thema');
       return p ? { topics: p.topics.length, topic: p.topics[0].name, question: p.topics[0].questions[0].question } : null;
@@ -546,9 +566,16 @@ async function main() {
         return { scroll: doc.scrollWidth, client: doc.clientWidth, widest };
       })()`);
     };
+    // Storage was cleared above, so give this section one pool to lay out.
+    const sample = readFileSync(join(root, 'examples', 'breites-quiz.json'), 'utf8');
+    await goto('#/import');
+    await cdp.waitFor('document.querySelector("#import-paste")');
+    await cdp.eval(`window.__smoke.setValue(document.querySelector('#import-paste'), ${JSON.stringify(sample)})`);
+    await cdp.eval('window.__smoke.button("Importieren").click()');
+    await cdp.waitFor('window.__partyquizduel.pools.length === 1');
     // A running game makes #/pool speak its real content.
     await goto('#/home');
-    await cdp.waitFor('document.querySelectorAll(".pool").length === 3', { label: 'home after reload' });
+    await cdp.waitFor('document.querySelectorAll(".pool").length === 1', { label: 'home after reload' });
     await cdp.eval('document.querySelector(".pool").click()');
     await cdp.waitFor('location.hash === "#/pool"');
     const o1 = await overflow('#/home');
@@ -675,6 +702,9 @@ async function main() {
       return { open: fields.length, focused: document.activeElement && document.activeElement.className };
     })()`);
     check('a new topic opens its name field automatically', autoFocus.open === 1 && autoFocus.focused.includes('field--inline'), JSON.stringify(autoFocus));
+    // This section deliberately wiped storage; later sections need a playable pool again.
+    await cdp.eval(`localStorage.setItem('partyquizduel.pools', JSON.stringify([{ id: 'e1', name: 'Layout', topics: [{ id: 'e1t1', name: 'Thema', questions: [{ id: 'e1t1q1', question: 'F?', answer: 'A' }] }] }]))`);
+    await reload();
 
     // The headless page is always visible, so rAF fires here even though it never fires in a
     // real background tab. Prove the scheduler survives that case: with rAF neutralised the
@@ -692,7 +722,10 @@ async function main() {
       return { open: fields.length, rafUsed };
     })()`);
     check('the auto-focus does not depend on requestAnimationFrame', hiddenTab.open === 1, JSON.stringify(hiddenTab));
+    // Storage is clean from here on; the sections below seed their own pools.
     await cdp.eval('localStorage.clear()');
+    await cdp.eval(`localStorage.setItem('partyquizduel.pools', JSON.stringify([{ id: 'e1', name: 'Layout', topics: [{ id: 'e1t1', name: 'Thema', questions: [{ id: 'e1t1q1', question: 'F?', answer: 'A' }] }] }]))`);
+    await reload();
 
     // --- 11. target sizes across every screen
     section('Touch targets');
@@ -761,12 +794,13 @@ async function main() {
       .filter(b => b.w > 0 && (b.w < 44 || b.h < 44)))()`);
     check('pool editor buttons also hold 44 x 44 px', editorSmall.length === 0, JSON.stringify(editorSmall));
     await cdp.eval('localStorage.clear()');
+    await cdp.eval(`localStorage.setItem('partyquizduel.pools', JSON.stringify([{ id: 'x1', name: 'Extras', topics: [{ id: 'x1t1', name: 'Thema', questions: [{ id: 'x1t1q1', question: 'Q?', answer: 'A' }] }] }]))`);
 
     // --- 11. keyboard extras and the menu sheet
     section('Extras');
     await goto('#/home');
     await reload();
-    await cdp.waitFor('document.querySelectorAll(".pool").length === 3', { label: 'home before extras' });
+    await cdp.waitFor('document.querySelectorAll(".pool").length === 1', { label: 'home before extras' });
     await cdp.eval('document.querySelector(".pool").click()');
     await cdp.waitFor('location.hash === "#/pool" && document.querySelectorAll(".tile").length');
     await cdp.eval('document.querySelector(".scorebar__menu").click()');
@@ -779,7 +813,7 @@ async function main() {
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await cdp.waitFor('location.hash === "#/home"');
     check('Escape goes back one screen', await cdp.eval('location.hash') === '#/home');
-    await cdp.waitFor('document.querySelectorAll(".pool").length === 3', { label: 'home after Escape' });
+    await cdp.waitFor('document.querySelectorAll(".pool").length === 1', { label: 'home after Escape' });
     await cdp.eval('document.querySelector(".pool").click()');
     await cdp.waitFor('location.hash === "#/pool" && document.querySelectorAll(".tile").length');
     await cdp.eval('document.querySelector(".tile").click()');

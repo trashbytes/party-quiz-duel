@@ -1,0 +1,342 @@
+{
+  "app": "party-quiz-duel",
+  "version": 1,
+  "pools": [
+    {
+      "name": "Beispiel: Bibel Testament",
+      "custom": true,
+      "topics": [
+        {
+          "name": "Altes Testament",
+          "questions": [
+            {
+              "question": "Wie war die Erde, bevor Gott das Licht geschaffen hat?",
+              "answer": "Wüst und leer"
+            },
+            {
+              "question": "Was schwebte auf dem Wasser?",
+              "answer": "Der Geist Gottes"
+            },
+            {
+              "question": "Was sagte Gott am ersten Schöpfungstag?",
+              "answer": "Es werde Licht"
+            },
+            {
+              "question": "Was schuf Gott am zweiten Schöpfungstag?",
+              "answer": "Den Himmel"
+            },
+            {
+              "question": "Stimmt es das Gott am vierten Schöpfungstag Sonne, Mond und Sterne schuf?",
+              "answer": "Ja"
+            },
+            {
+              "question": "Welche Tiere machte Gott am fünften Schöpfungstag?",
+              "answer": "Wassertiere und Vögel"
+            },
+            {
+              "question": "Welche beiden besonderen Bäume standen mitten im Garten Eden?",
+              "answer": "Der Baum des Lebens und der Baum der Erkenntnis des Guten und Bösen"
+            },
+            {
+              "question": "Was konnten Adam und Eva unterscheiden, nachdem sie eine Frucht vom Baum des Lebens gegessen hatten?",
+              "answer": "Gut und Böse"
+            },
+            {
+              "question": "Was antwortete Kain auf die Frage Gottes: Wo ist dein Bruder Abel?",
+              "answer": "Ich Weiß nicht; soll ich meines Bruders Hüter sein"
+            },
+            {
+              "question": "Warum erhielt Kain an seinem Körper ein Zeichen von Gott",
+              "answer": "Das Zeichen verhinderte, dass Kain getötet werden konnte."
+            },
+            {
+              "question": "Wie alt war Noah, als er zum ersten Mal erwähnt wird?",
+              "answer": "500 Jahre"
+            },
+            {
+              "question": "Aus welchen Holz wurde die Arche gebaut?",
+              "answer": "Tannenholz"
+            },
+            {
+              "question": "Wie viele Tage regnete es sintflutartig?",
+              "answer": "40 Tage und 40 Nächte"
+            },
+            {
+              "question": "Gott sagte: Denn das Dichten und Trachten des menschlichen Herzens _________ .",
+              "answer": "ist böse von Jugend auf"
+            },
+            {
+              "question": "Warum trennten sich Abraham und sein Neffe Lot?",
+              "answer": "Die Hirten von Abraham und Lot stritten sich, weil das Weideland zu klein für beide Herden war."
+            },
+            {
+              "question": "Im Alter von 99 Jahren erhielt Abraham seinen Namen von Gott. Wie hieß Abraham vorher?",
+              "answer": "Abram"
+            },
+            {
+              "question": "Was träumte Jakob, als er auf dem Weg nach Haran war, um vor Esau zu fliehen",
+              "answer": "er träumte von einer Leiter, die bis zum Himmel reichte, auf der die Engel auf- und abstiegen"
+            },
+            {
+              "question": "Wie hieß der Schwiegervater von Jakob?",
+              "answer": "Laban"
+            },
+            {
+              "question": "Wie lange diente Jakob bei Laban?",
+              "answer": "20 Jahre"
+            },
+            {
+              "question": "Wie hießen die ersten beiden Söhne Josefs?",
+              "answer": "Manasse und Ephraim"
+            },
+            {
+              "question": "Welcher Bruder blieb als Pfand in Ägypten, während die anderen Brüder Benjamin holen sollten?",
+              "answer": "Simeon"
+            },
+            {
+              "question": "Welcher der Söhne Jakobs ist der Vorfahre Jesus Christus?",
+              "answer": "Juda"
+            },
+            {
+              "question": "Nenne die 13 Söhne von Jakob",
+              "answer": "Ruben, Simeon, Levi, Juda, Sebulon, Issaschaar, Dan, Gad, Asser, Naftali, Josef und Benjamin"
+            },
+            {
+              "question": "Wie viele Jahre hatte das Volk in Ägypten gelebt? über 200, 300 oder 400 Jahre?",
+              "answer": "430 Jahre"
+            },
+            {
+              "question": "Ergänze, was Mose zu den Israeliten sagte: Der Herr wird für euch _____, und ihr werdet stille sein.",
+              "answer": "streiten"
+            },
+            {
+              "question": "Wer war zusammen mit seinen Söhnen Priester in der Stiftshütte?",
+              "answer": "Aaron"
+            },
+            {
+              "question": "Welche beiden Kundschafter waren für die Landeinahme Kanaans, weil sie Gott vertrauten?",
+              "answer": "Josua und Kaleb"
+            },
+            {
+              "question": "Zu wem sagte Mose: Sei getrost und unverzagt.",
+              "answer": "Zu Josua, den Gott zu seinem Nachfolger bestimmt hatte."
+            },
+            {
+              "question": "Wie viel Könige waren besiegt worden bis Josua mit Israel das ganze Land Kanaan eingenommen hatte: 23, 33 oder 43?",
+              "answer": "33 Könige und ihre Armeen"
+            },
+            {
+              "question": "Wo wurde die Stiftshütte mit endgültigem Sitz aufgebaut: in Silo, in Rama, in Hebron oder in Jerusalem? ",
+              "answer": "in Silo"
+            },
+            {
+              "question": "Josua sagte: Ich aber und mein Haus ___________ .",
+              "answer": "...wollen dem Herrn dienen"
+            },
+            {
+              "question": "Wer wurde durch einen Engel zum Richter berufen",
+              "answer": "Gideon"
+            },
+            {
+              "question": "Wie hieß der erste Richter Israels: Samuel, Simson, Jeftah oder Othniel?",
+              "answer": "Othniel"
+            },
+            {
+              "question": "Wie hieß das Mädchen in das Simson sich verliebte?",
+              "answer": "Delila"
+            },
+            {
+              "question": "Wem gehöhrten die Gersten- und Weizenfelder, auf denen Rut Ähren lies",
+              "answer": "Boas"
+            },
+            {
+              "question": "Wie hießen die Eltern von Samuel?",
+              "answer": "Hanna und Elkana"
+            },
+            {
+              "question": "Samuel sagte: Ein Mensch sieht, was vor Augen ist; der Herr aber __________ .",
+              "answer": "...sieht das Herz an"
+            },
+            {
+              "question": "Welchen neuen Namen erhielt die von David eroberte Stadt Jebus?",
+              "answer": "Jerusalem"
+            },
+            {
+              "question": "Wer half Jeremia die Worte Gottes auf eine Schriftrolle zu schreiben",
+              "answer": "Baruch"
+            },
+            {
+              "question": "Wie hieß der Pflegevater von Ester",
+              "answer": "Mordechai"
+            }
+          ]
+        },
+        {
+          "name": "Neues Testament",
+          "questions": [
+            {
+              "question": "Wie hießen die Eltern von Johannes dem Täufer",
+              "answer": "Zacharias und Elisabeth"
+            },
+            {
+              "question": "Wie erfuhr Josef, das Herodes das Jesuskind töten wollte?",
+              "answer": "Durch einen Engel"
+            },
+            {
+              "question": "Wie lange hatte Jesus in der Wüste gefastet, bevor ihn Satan versuchte?",
+              "answer": "40 Tage und 40 Nächte"
+            },
+            {
+              "question": "Was sollte Jesus bei der ersten Versuchung des Satans tun?",
+              "answer": "Steine zu Brot machen"
+            },
+            {
+              "question": "Was geschah, als Satan aufgab und er Jesus verließ?",
+              "answer": "Die Engel kamen zu Jesus und dienten ihm"
+            },
+            {
+              "question": "Welchen Namen gab Jesus dem Simon Petrus?",
+              "answer": "Kephas, d.h. Fels"
+            },
+            {
+              "question": "Jesus sagte: Ich bin gekommen, die Sünder zu rufen und nicht _______ .",
+              "answer": "die Gerechten"
+            },
+            {
+              "question": "Wie hießen die beiden Ihr seid... -Worte der Bergpredigt?",
+              "answer": "Ihr seid das Salz der Erde und Ihr seid das Licht der Welt."
+            },
+            {
+              "question": "Wonach sollten wir zuerst trachten?",
+              "answer": "Nach dem Reich Gottes"
+            },
+            {
+              "question": "Wie viele Brote und Fische reichten für die Speißung von mehr als 5000 Menschen aus?",
+              "answer": "5 Brote und 2 Fische"
+            },
+            {
+              "question": "Wie viele Brote hatte Jesus zur Verfügung um über 4000 Menschen satt zu machen?",
+              "answer": "Sieben"
+            },
+            {
+              "question": "Jesus sagte ich bin _______ des Lebens. Wer zu mir kommt den wird nicht Hungern.",
+              "answer": "...das Brot..."
+            },
+            {
+              "question": "Wie oft Kündigte Jesus den Jüngern sein Leiden und seine Auferstehung an?",
+              "answer": "Dreimal"
+            },
+            {
+              "question": "Was sagte Gott bei der Verklärung Jesu?",
+              "answer": "Dies ist mein geliebter Sohn, an dem ich Wohlgefallen habe; den sollt ihr hören."
+            },
+            {
+              "question": "Wie hießen die Männer, die Jesus während seiner Verklärung erschienen?",
+              "answer": "Moses und Elia"
+            },
+            {
+              "question": "Wie viel sollen wir nach der Aussage Jesu vergeben?",
+              "answer": "70-mal siebenmal"
+            },
+            {
+              "question": "Was sagte Jesus, als sie von ihm wissen wollten, was mit der Ehebrecherin nach dem Gesetz zu tun sei?",
+              "answer": "Wer unter euch ohne Sünde ist, der werfe den ersten Stein"
+            },
+            {
+              "question": "Jesus sagte: Kommt her zu mir die ihr mühselig und beladen seid;________.",
+              "answer": "...ich will euch erquicken"
+            },
+            {
+              "question": "Wen nannte Jesus Schlangen- und Otternbrut?",
+              "answer": "Die Pharisäer und Schriftgelehrten"
+            },
+            {
+              "question": "Was wollte Gott den Jüngern im Namen Jesu senden, wenn Jesus nicht mehr bei ihnen wäre?",
+              "answer": "Den Tröster, den Heiligen Geist"
+            },
+            {
+              "question": "Welcher Kaiser befahl die Volkszählung",
+              "answer": "Kaiser Augustus"
+            },
+            {
+              "question": "Jesus sagte: Alle Dinge sind möglich dem, _____________ .",
+              "answer": "der da glaubt"
+            },
+            {
+              "question": "Welche Jünger waren bei der Verklärung Jesu dabei?",
+              "answer": "Petrus, Jakobus und Johannes"
+            },
+            {
+              "question": "Wer hatte Gefallen an dem Tod des Stephanus?",
+              "answer": "Saulus"
+            },
+            {
+              "question": "In welchem biblischen Buch las der Kämmerer aus Äthopien, als Philippus ihn aufsuchte",
+              "answer": "Im Buch Jesaja"
+            },
+            {
+              "question": "Welcher Christ in Damaskus erhielt den Auftrag, zu Saulus zu gehen?",
+              "answer": "Hananias"
+            },
+            {
+              "question": "Wozu beauftragte der Heilige Geist Banabas und Saulus in Antiochia",
+              "answer": "Zu ersten Missionsreise"
+            },
+            {
+              "question": "Wie viele Missionsreisen hatte Paulus",
+              "answer": "Drei"
+            },
+            {
+              "question": "Als Petrus und Johannes in den Tempel gingen, wer saß an den Schönen Toren?",
+              "answer": "Ein gelähmter Mann"
+            },
+            {
+              "question": "Jesus sagt: Wer groß sein will; ___________ .",
+              "answer": "...der soll ein Diener sein"
+            },
+            {
+              "question": "Jesus sagte: Die Ernte ist Groß, ____________ .",
+              "answer": "aber es sind wenige Arbeiter"
+            },
+            {
+              "question": "Zu wem hat Jesus gesagt: Liebst du mich mehr als alle anderen?",
+              "answer": "Petrus"
+            },
+            {
+              "question": "Wer von beiden, Petrus oder Johannes, ist zuerst zum Grab gekommen, nach der Auferstehung Christi?",
+              "answer": "Johannes"
+            },
+            {
+              "question": "Wachet und Betet damit ________________.",
+              "answer": "ihr nicht in Versuchung fallt"
+            },
+            {
+              "question": "Wem gehörte das Grab in das Jesus gelegt wurde?",
+              "answer": "Josef von Arimathäa"
+            },
+            {
+              "question": "Wer hat Pilatus gewarnt vor einer falschen Entscheidung?",
+              "answer": "Seine Frau"
+            },
+            {
+              "question": "Ich bin der wahre Weinstock und ______________",
+              "answer": "der Vater der Weingärtner"
+            },
+            {
+              "question": "Wo steht: Ich bin der Weg, die Wahrheit und das Leben; niemand kommt zum Vater denn durch mich.",
+              "answer": "Johannes 14,6"
+            },
+            {
+              "question": "Nach Offenbarung 21, Was sah Johannes?",
+              "answer": "Er sah einen neuen Himmel und eine neue Erde"
+            },
+            {
+              "question": "Wie viele Toren hat das neue Jerusalem",
+              "answer": "12"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
