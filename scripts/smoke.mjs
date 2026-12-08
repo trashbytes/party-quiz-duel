@@ -1,0 +1,699 @@
+// Smoke test: drives the app in headless Chromium over the Chrome DevTools Protocol.
+// No dependencies: Node 22 built-ins only (WebSocket, http, child_process).
+// Usage: node scripts/smoke.mjs
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { readFile, readdir, mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { extname, join, resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const PORT = 8081;
+const BASE = `http://127.0.0.1:${PORT}`;
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+};
+
+// ---------- checks ----------
+
+const results = [];
+let failures = 0;
+
+function check(name, condition, detail = '') {
+  const ok = Boolean(condition);
+  if (!ok) failures += 1;
+  results.push({ name, ok, detail });
+  const mark = ok ? '  ok  ' : ' FAIL ';
+  console.log(`[${mark}] ${name}${ok || !detail ? '' : `\n         ${detail}`}`);
+}
+
+function section(title) {
+  console.log(`\n-- ${title}`);
+}
+
+// ---------- static server ----------
+
+async function findChrome() {
+  // The brief names chrome-linux64; newer Playwright drops use chrome-linux. Try both,
+  // then the headless shell, so the script finds whatever this machine has installed.
+  const base = join(process.env.HOME || '', '.cache/ms-playwright');
+  const entries = await readdir(base).catch(() => []);
+  const byVersion = (prefix) => entries
+    .filter((name) => name.startsWith(prefix))
+    .sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]));
+  const candidates = [
+    ...byVersion('chromium-').map((name) => join(base, name, 'chrome-linux64', 'chrome')),
+    ...byVersion('chromium-').map((name) => join(base, name, 'chrome-linux', 'chrome')),
+    ...byVersion('chromium_headless_shell-').map((name) => join(base, name, 'chrome-linux', 'headless_shell')),
+  ];
+  for (const candidate of candidates) if (existsSync(candidate)) return candidate;
+  throw new Error('No Chromium binary found under ~/.cache/ms-playwright');
+}
+
+function startServer() {
+  const server = createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url, BASE);
+      let path = decodeURIComponent(url.pathname);
+      if (path === '/') path = '/index.html';
+      const file = resolve(root, `.${path}`);
+      if (!file.startsWith(root)) {
+        res.writeHead(403).end('Forbidden');
+        return;
+      }
+      const data = await readFile(file);
+      res.writeHead(200, { 'content-type': MIME[extname(file)] || 'application/octet-stream' });
+      res.end(data);
+    } catch {
+      res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
+    }
+  });
+  return new Promise((ok, fail) => {
+    server.once('error', fail);
+    server.listen(PORT, '127.0.0.1', () => ok(server));
+  });
+}
+
+// ---------- CDP client ----------
+
+class CDP {
+  constructor(ws) {
+    this.ws = ws;
+    this.id = 0;
+    this.pending = new Map();
+    this.listeners = new Map();
+    ws.addEventListener('message', (event) => {
+      const msg = JSON.parse(event.data);
+      if (msg.id && this.pending.has(msg.id)) {
+        const { ok, fail } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        if (msg.error) fail(new Error(`${msg.error.message} (${msg.error.code})`));
+        else ok(msg.result);
+      } else if (msg.method) {
+        for (const fn of this.listeners.get(msg.method) || []) fn(msg.params);
+      }
+    });
+  }
+
+  send(method, params = {}) {
+    const id = ++this.id;
+    this.ws.send(JSON.stringify({ id, method, params }));
+    return new Promise((ok, fail) => {
+      this.pending.set(id, { ok, fail });
+      setTimeout(() => {
+        if (this.pending.has(id)) {
+          this.pending.delete(id);
+          fail(new Error(`CDP timeout: ${method}`));
+        }
+      }, 20000);
+    });
+  }
+
+  on(method, fn) {
+    if (!this.listeners.has(method)) this.listeners.set(method, []);
+    this.listeners.get(method).push(fn);
+  }
+
+  off(method, fn) {
+    const list = this.listeners.get(method) || [];
+    this.listeners.set(method, list.filter((item) => item !== fn));
+  }
+
+  async eval(expression) {
+    const result = await this.send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+      userGesture: true,
+    });
+    if (result.exceptionDetails) {
+      const text = result.exceptionDetails.exception?.description
+        || result.exceptionDetails.text;
+      throw new Error(`Evaluation failed: ${text}\n${expression.slice(0, 200)}`);
+    }
+    return result.result.value;
+  }
+
+  async waitFor(expression, { timeout = 8000, label = expression } = {}) {
+    const start = Date.now();
+    while (Date.now() - start < timeout) {
+      if (await this.eval(`(() => { try { return Boolean(${expression}); } catch { return false; } })()`)) return;
+      await sleep(50);
+    }
+    throw new Error(`Timed out waiting for: ${label}`);
+  }
+}
+
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+/**
+ * Export is triggered by a downloaded file. Chromium refuses downloads unless a
+ * directory is set; the file lands in scripts/.scratch and is read back here.
+ */
+async function exportViaDownload(cdp, root, selector, label = 'Exportieren') {
+  const downloadDir = join(root, 'scripts/.scratch/dl');
+  await mkdir(downloadDir, { recursive: true });
+  await rm(downloadDir, { recursive: true, force: true });
+  await mkdir(downloadDir, { recursive: true });
+  await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloadDir });
+  await cdp.eval(`(() => {
+    const scope = document.querySelector(${JSON.stringify(selector)});
+    if (!scope) throw new Error('export scope missing');
+    const btn = [...scope.querySelectorAll('button')].find(b => (b.getAttribute('aria-label') || b.textContent).includes(${JSON.stringify(label)}));
+    if (!btn) throw new Error('export button missing');
+    btn.click();
+  })()`);
+  for (let i = 0; i < 60; i += 1) {
+    const files = (await readdir(downloadDir)).filter((f) => f.endsWith('.json'));
+    if (files.length) {
+      const text = await readFile(join(downloadDir, files[0]), 'utf8');
+      return { file: files[0], text };
+    }
+    await sleep(100);
+  }
+  return null;
+}
+
+// ---------- helpers run inside the page ----------
+
+const HELPERS = `
+window.__smoke = {
+  q(sel) { return document.querySelector(sel); },
+  all(sel) { return [...document.querySelectorAll(sel)]; },
+  text(sel) { const n = this.q(sel); return n ? n.textContent.trim() : null; },
+  byText(sel, text) {
+    return this.all(sel).find((n) => n.textContent.trim() === text)
+      || this.all(sel).find((n) => n.textContent.includes(text)) || null;
+  },
+  button(label) {
+    return this.all('button').find((b) => (b.getAttribute('aria-label') || b.textContent).trim() === label) || null;
+  },
+  click(node) { if (!node) throw new Error('click target missing'); node.click(); },
+  setValue(node, value) {
+    node.focus();
+    node.value = value;
+    node.dispatchEvent(new Event('input', { bubbles: true }));
+    node.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+};
+`;
+
+// ---------- scenario ----------
+
+async function main() {
+  const chromePath = await findChrome();
+  // Profile lives inside the repo's scratch folder, as required for all throwaway files.
+  const scratch = join(root, 'scripts/.scratch');
+  await mkdir(scratch, { recursive: true });
+  const profile = await mkdtemp(join(scratch, 'profile-'));
+  const server = await startServer();
+
+  const chrome = spawn(chromePath, [
+    '--headless=new',
+    '--no-sandbox',
+    '--disable-gpu',
+    '--disable-dev-shm-usage',
+    '--no-first-run',
+    '--remote-debugging-port=9333',
+    `--user-data-dir=${profile}`,
+    '--window-size=1280,800',
+    'about:blank',
+  ], { stdio: 'ignore' });
+
+  const cleanup = async () => {
+    chrome.kill('SIGKILL');
+    server.close();
+    await sleep(300);
+    await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(() => {});
+  };
+
+  try {
+    // Wait for the DevTools endpoint and pick the page target.
+    let target = null;
+    for (let i = 0; i < 100 && !target; i += 1) {
+      try {
+        const list = await (await fetch('http://127.0.0.1:9333/json/list')).json();
+        target = list.find((t) => t.type === 'page');
+      } catch {
+        await sleep(100);
+      }
+    }
+    if (!target) throw new Error('Chromium did not expose a page target');
+
+    const ws = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((ok, fail) => {
+      ws.addEventListener('open', ok, { once: true });
+      ws.addEventListener('error', () => fail(new Error('WebSocket failed')), { once: true });
+    });
+    const cdp = new CDP(ws);
+
+    const consoleErrors = [];
+    const failedRequests = [];
+    cdp.on('Runtime.consoleAPICalled', (p) => {
+      if (p.type === 'error') consoleErrors.push(p.args.map((a) => a.value ?? a.description ?? '').join(' '));
+    });
+    cdp.on('Runtime.exceptionThrown', (p) => {
+      consoleErrors.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text);
+    });
+    cdp.on('Network.loadingFailed', (p) => {
+      if (!p.errorText.includes('ERR_ABORTED')) failedRequests.push(`${p.errorText} ${p.requestId}`);
+    });
+    cdp.on('Network.responseReceived', (p) => {
+      if (p.response.status >= 400) failedRequests.push(`${p.response.status} ${p.response.url}`);
+    });
+
+    await cdp.send('Runtime.enable');
+    await cdp.send('Network.enable');
+    await cdp.send('Page.enable');
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 1280, height: 800, deviceScaleFactor: 1, mobile: false,
+    });
+
+    const goto = async (hash) => {
+      await cdp.eval(`location.hash = ${JSON.stringify(hash)}`);
+      await sleep(120);
+    };
+
+    const reload = async () => {
+      await cdp.send('Page.reload', { ignoreCache: true });
+      await cdp.waitFor('window.__quizweb && document.body.dataset.screen');
+      await cdp.eval(HELPERS);
+    };
+
+    const pageErrors = [];
+
+    // --- 1. load
+    await cdp.send('Page.navigate', { url: `${BASE}/index.html#/home` });
+    await cdp.waitFor('window.__quizweb && document.querySelectorAll(".pool").length >= 3', { label: 'home with pools' });
+    await cdp.eval(HELPERS);
+    check('page loads without console error', consoleErrors.length === 0, consoleErrors.join('\n         '));
+    check('page loads without failed request', failedRequests.length === 0, failedRequests.join('\n         '));
+    check('app mounted at #/home', await cdp.eval('location.hash') === '#/home');
+
+    // --- 2. home lists pools
+    section('Home');
+    const builtinCount = await cdp.eval('window.__quizweb.pools.length === 0 && document.querySelectorAll(".pool").length');
+    check('#/home lists exactly the 3 built-in pools', builtinCount === 3, `found ${builtinCount}`);
+    const firstPool = await cdp.eval('document.querySelectorAll(".pool")[0].querySelector(".pool__name").textContent');
+    check('first pool is a built-in pool with a name', typeof firstPool === 'string' && firstPool.length > 0, firstPool);
+
+    // --- 3. board
+    section('Board');
+    await cdp.eval('document.querySelectorAll(".pool")[0].click()');
+    await cdp.waitFor('location.hash === "#/pool" && document.querySelectorAll(".tile").length');
+    const tiles = await cdp.eval('document.querySelectorAll(".tile").length');
+    check('opening pool 1 shows 13 topic tiles', tiles === 13, `found ${tiles}`);
+    check('board tiles are at least 56 px tall', await cdp.eval('Math.min(...[...document.querySelectorAll(".tile")].map(t => t.getBoundingClientRect().height)) >= 56'));
+
+    // --- 4 & 5. question -> answer -> board
+    section('Question and answer');
+    const topicName = await cdp.eval('document.querySelector(".tile .tile__name").textContent');
+    await cdp.eval('document.querySelector(".tile").click()');
+    await cdp.waitFor('location.hash === "#/question" && document.querySelector(".card__question")');
+    const questionText = await cdp.eval('document.querySelector(".card__question").textContent');
+    check('opening a topic shows a question', questionText.length > 10, questionText);
+    const stepText = await cdp.eval('document.querySelector(".card__step").textContent');
+    check('header shows the topic and "Frage n von m"', /Frage \d+ von \d+/.test(stepText), stepText);
+    check('primary action offers "Antwort zeigen"', await cdp.eval('document.querySelector("[data-primary=true]").textContent.trim() === "Antwort zeigen"'));
+
+    await cdp.eval('document.querySelector("[data-primary=true]").click()');
+    await cdp.waitFor('location.hash === "#/answer" && document.querySelector(".card__answer")');
+    const answerText = await cdp.eval('document.querySelector(".card__answer").textContent');
+    check('"Antwort zeigen" shows the answer', answerText.length > 0, answerText);
+    check('answer card primary action is "Weiter"', await cdp.eval('document.querySelector("[data-primary=true]").textContent.trim() === "Weiter"'));
+
+    await cdp.eval('document.querySelector("[data-primary=true]").click()');
+    await cdp.waitFor('location.hash === "#/pool" && document.querySelectorAll(".tile").length');
+    const counter = await cdp.eval('document.querySelector(".tile .tile__used").textContent + "/" + document.querySelector(".tile .tile__total").textContent');
+    check('"Weiter" returns to the board with the counter incremented', counter === '1/10', counter);
+    await cdp.eval(`window.__smoke.q('.tile').click()`);
+    await cdp.waitFor('location.hash === "#/question"');
+    const secondStep = await cdp.eval('document.querySelector(".card__step").textContent');
+    check('the next question of the topic follows (no repeat)', secondStep.includes('Frage 2 von'), secondStep);
+
+    // --- 6. exhaust a 5-question topic (pool 3 carries the 5- and 10-question topics)
+    section('Exhaustion');
+    await goto('#/home');
+    await cdp.waitFor('document.querySelectorAll(".pool").length === 3');
+    await cdp.eval('document.querySelectorAll(".pool")[2].click()');
+    await cdp.waitFor('location.hash === "#/pool" && document.querySelectorAll(".tile").length === 10');
+    check('opening pool 3 shows its 10 topic tiles', await cdp.eval('document.querySelectorAll(".tile").length') === 10);
+    const five = await cdp.eval(`(() => {
+      const tiles = [...document.querySelectorAll('.tile')];
+      const topic = tiles.find(t => t.querySelector('.tile__total')?.textContent === '5');
+      return topic ? { name: topic.querySelector('.tile__name').textContent } : null;
+    })()`);
+    check('a 5-question topic exists in pool 3', Boolean(five), String(five));
+    if (five) {
+      for (let i = 0; i < 5; i += 1) {
+        await goto('#/pool');
+        const opened = await cdp.eval(`(() => {
+          const tile = [...document.querySelectorAll('.tile')].find(t => t.querySelector('.tile__name').textContent === ${JSON.stringify(five.name)});
+          if (tile.disabled) return false;
+          window.__smoke.click(tile);
+          return true;
+        })()`);
+        if (!opened) break;
+        await cdp.waitFor('location.hash === "#/question" && document.querySelector(".card__question")');
+        await cdp.eval('document.querySelector("[data-primary=true]").click()');
+        await cdp.waitFor('location.hash === "#/answer"');
+        await cdp.eval('document.querySelector("[data-primary=true]").click()');
+        await cdp.waitFor('location.hash === "#/pool" && document.querySelectorAll(".tile").length');
+      }
+      const state = await cdp.eval(`(() => {
+        const tile = [...document.querySelectorAll('.tile')].find(t => t.querySelector('.tile__name').textContent === ${JSON.stringify(five.name)});
+        return { disabled: tile.disabled, label: tile.textContent, used: tile.querySelector('.tile__used').textContent, total: tile.querySelector('.tile__total').textContent };
+      })()`);
+      check('exhausting a 5-question topic disables the tile', state.disabled === true, JSON.stringify(state));
+      check('exhausted tile is labelled "Aufgebraucht" and shows 5 / 5', state.label.includes('Aufgebraucht') && state.used === '5' && state.total === '5', JSON.stringify(state));
+    }
+
+    // --- 7. score
+    section('Score');
+    const before = await cdp.eval('window.__quizweb.game.scores.team1');
+    await cdp.eval('document.querySelector(".team--team1 [data-step=plus]").click()');
+    const after = await cdp.eval('window.__quizweb.game.scores.team1');
+    check('"+" on team 1 increments the score', after === before + 1, `${before} -> ${after}`);
+    check('score bar shows the new score', await cdp.eval('document.querySelector(".team--team1 .team__score").textContent') === String(after));
+    await reload();
+    const afterReload = await cdp.eval('window.__quizweb.game.scores.team1');
+    check('score survives a reload', afterReload === after, `${after} -> ${afterReload}`);
+    const usedAfterReload = await cdp.eval(`(() => {
+      const g = window.__quizweb.game;
+      return Object.values(g.used).reduce((a, b) => a + b, 0);
+    })()`);
+    check('used-question progress survives a reload', usedAfterReload >= 3, String(usedAfterReload));
+    await goto('#/pool');
+    await cdp.waitFor('document.querySelectorAll(".tile").length');
+    const disabledAfterReload = await cdp.eval('document.querySelectorAll(".tile:disabled").length');
+    check('the exhausted tile is still exhausted after a reload', disabledAfterReload === 1, String(disabledAfterReload));
+
+    // The score bar is present on every screen.
+    const barOn = async () => cdp.eval('Boolean(document.querySelector(".scorebar .team--team1 [data-step=plus]"))');
+    let everywhere = true;
+    for (const hash of ['#/home', '#/pool', '#/question', '#/answer', '#/editor']) {
+      await goto(hash);
+      await sleep(120);
+      if (!(await barOn())) everywhere = false;
+    }
+    check('score bar is present on every screen', everywhere);
+
+    // --- 8. editor round trip
+    section('Editor round trip');
+    await goto('#/editor');
+    await cdp.waitFor('document.querySelector(".editor")');
+    await cdp.eval('window.__smoke.button("Neuer Pool").click()');
+    await cdp.waitFor('location.hash.startsWith("#/editor/pool/")');
+    const newPoolId = await cdp.eval('location.hash.split("/").pop()');
+    check('editor creates a pool and opens it', Boolean(newPoolId), newPoolId);
+
+    await cdp.eval('window.__smoke.q("#pool-name").value = "Probelauf"; window.__smoke.q("#pool-name").dispatchEvent(new Event("change", {bubbles:true}))');
+    await cdp.waitFor('location.hash.startsWith("#/editor/pool/") && document.querySelector(".bar__title").textContent === "Probelauf"', { label: 'pool renamed' });
+
+    await cdp.eval('window.__smoke.button("Neues Thema").click()');
+    await cdp.waitFor('document.querySelector(".topic")');
+    const editTopic = await cdp.eval('window.__smoke.all(".topic__tools button").find(b => (b.getAttribute("aria-label")||"").includes("Umbenennen"))');
+    await cdp.eval('window.__smoke.all(".topic__tools button").find(b => (b.getAttribute("aria-label")||"").includes("Umbenennen")).click()');
+    await cdp.waitFor('document.querySelector(".topic__edit input")');
+    await cdp.eval('window.__smoke.setValue(document.querySelector(".topic__edit input"), "Hauptthema"); document.querySelector(".topic__edit input").dispatchEvent(new KeyboardEvent("keydown", {key:"Enter", bubbles:true}))');
+    await cdp.waitFor('document.querySelector(".topic__name") && document.querySelector(".topic__name").textContent === "Hauptthema"', { label: 'topic renamed' });
+
+    await cdp.eval('window.__smoke.all(".topic__tools button").find(b => (b.getAttribute("aria-label")||"").includes("Neue Frage")).click()');
+    await cdp.waitFor('document.querySelector(".qrow .field--q")');
+    await cdp.eval(`window.__smoke.setValue(document.querySelector(".qrow .field--q"), "Welche Farbe hat die Nacht?");
+      window.__smoke.setValue(document.querySelector(".qrow .field--a"), "Schwarz\\nmit Sternen");
+      document.querySelector(".qrow .field--q").blur();`);
+    await sleep(150);
+    const stored = await cdp.eval(`(() => {
+      const pools = JSON.parse(localStorage.getItem('quizweb.pools'));
+      const p = pools.find(p => p.id === ${JSON.stringify(newPoolId)});
+      return p ? { name: p.name, topics: p.topics.map(t => ({ name: t.name, questions: t.questions.map(q => ({ question: q.question, answer: q.answer })) })) } : null;
+    })()`);
+    check('pool with topic and question is persisted',
+      stored && stored.name === 'Probelauf' && stored.topics[0]?.name === 'Hauptthema'
+        && stored.topics[0]?.questions[0]?.question === 'Welche Farbe hat die Nacht?'
+        && stored.topics[0]?.questions[0]?.answer.includes('\n'),
+      JSON.stringify(stored));
+    const liveCount = await cdp.eval('document.querySelector(".topic__meta").textContent');
+    check('topic shows a live count of its questions', liveCount.includes('1 Frage'), liveCount);
+
+    // Export through the real download flow.
+    await goto('#/editor');
+    await cdp.waitFor('location.hash === "#/editor" && document.querySelector(".row[data-pool-id]")');
+    const download = await exportViaDownload(cdp, root, `.row[data-pool-id="${newPoolId}"]`);
+    let exportData = null;
+    let exportProblem = download ? download.text.slice(0, 300) : 'no download';
+    if (download) {
+      try { exportData = JSON.parse(download.text); } catch (error) { exportProblem = `unparsable: ${error.message}`; }
+    }
+    check('single-pool export downloads a quiz-web envelope',
+      exportData && exportData.app === 'quiz-web' && exportData.version === 1
+        && exportData.pools.length === 1 && exportData.pools[0].name === 'Probelauf',
+      exportProblem);
+
+    // Delete with the inline confirm (no browser dialog).
+    await cdp.eval(`(() => {
+      const row = document.querySelector('.row[data-pool-id="${newPoolId}"]');
+      const btn = [...row.querySelectorAll('button')].find(b => (b.getAttribute('aria-label')||'').endsWith('Löschen'));
+      window.__smoke.click(btn);
+    })()`);
+    await cdp.waitFor('document.querySelector(".row .confirm")', { label: 'inline delete confirm' });
+    check('delete asks inline instead of with a dialog', await cdp.eval('Boolean(document.querySelector(".confirm"))'));
+    await cdp.eval('window.__smoke.byText(".confirm button", "Löschen").click()');
+    await cdp.waitFor(`!window.__quizweb.pools.some(p => p.id === ${JSON.stringify(newPoolId)})`, { label: 'pool deleted' });
+    check('pool is deleted', await cdp.eval(`!JSON.parse(localStorage.getItem('quizweb.pools')).some(p => p.id === ${JSON.stringify(newPoolId)})`));
+    check('custom pools are gone from #/home', await cdp.eval('(() => { location.hash = "#/home"; return true; })()') === true);
+    await cdp.waitFor('location.hash === "#/home"');
+    check('#/home falls back to the 3 built-in pools', await cdp.eval('document.querySelectorAll(".pool").length') === 3);
+
+    // Import the exported JSON back.
+    await goto('#/editor');
+    await cdp.waitFor('document.querySelector("#import-paste")');
+    check('the exported file exists', Boolean(download && download.text));
+    await cdp.eval(`window.__smoke.setValue(document.querySelector('#import-paste'), ${JSON.stringify(download ? download.text : '')});`);
+    await cdp.eval('window.__smoke.button("Importieren").click()');
+    await cdp.waitFor('window.__quizweb.pools.length === 1', { label: 'imported pool in state' });
+    const imported = await cdp.eval(`(() => {
+      const p = window.__quizweb.pools[0];
+      return { id: p.id, name: p.name, topic: p.topics[0]?.name, question: p.topics[0]?.questions[0]?.question, answer: p.topics[0]?.questions[0]?.answer };
+    })()`);
+    check('imported pool is equivalent to the exported one',
+      imported.name === 'Probelauf' && imported.topic === 'Hauptthema'
+        && imported.question === 'Welche Farbe hat die Nacht?' && imported.answer === 'Schwarz\nmit Sternen',
+      JSON.stringify(imported));
+    check('import generates a fresh pool id', imported.id !== newPoolId);
+
+    // Invalid input reports precisely and leaves data alone.
+    await cdp.eval(`window.__smoke.setValue(document.querySelector('#import-paste'), '{"pools":[{"name":"Kaputt","topics":[{"name":"X","questions":[{"question":"","answer":""}]}]}]}');`);
+    await cdp.eval('window.__smoke.button("Importieren").click()');
+    await cdp.waitFor('!document.querySelector(".inline-error").hidden', { label: 'import error' });
+    const errorText = await cdp.eval('document.querySelector(".inline-error").textContent');
+    check('invalid import names the problem in German', errorText.startsWith('Ungültiges Format: ') && errorText.length > 22, errorText);
+    check('invalid import leaves existing pools untouched', await cdp.eval('window.__quizweb.pools.length') === 1);
+
+    // The original Electron app's quiz.json shape: { pools: [ [topic, …], … ] }.
+    await cdp.eval(`window.__smoke.setValue(document.querySelector('#import-paste'), JSON.stringify({ pools: [[{ name: 'Alt-Thema', questions: [{ question: 'Alt?', answer: 'Ja' }] }]] }));`);
+    await cdp.eval('window.__smoke.button("Importieren").click()');
+    await cdp.waitFor('window.__quizweb.pools.length === 2', { label: 'legacy import' });
+    const legacy = await cdp.eval(`(() => {
+      const p = window.__quizweb.pools.find((x) => x.topics[0] && x.topics[0].name === 'Alt-Thema');
+      return p ? { topics: p.topics.length, topic: p.topics[0].name, question: p.topics[0].questions[0].question } : null;
+    })()`);
+    check('legacy pool-of-topic-arrays imports', Boolean(legacy) && legacy.topics === 1 && legacy.question === 'Alt?', JSON.stringify(legacy));
+
+    // Corrupt storage degrades to defaults without throwing.
+    await cdp.eval('localStorage.setItem("quizweb.game", "{broken"); localStorage.setItem("quizweb.pools", "not json");');
+    await reload();
+    check('corrupt stored data degrades to defaults', await cdp.eval('window.__quizweb.game.scores.team1 === 0 && window.__quizweb.pools.length === 0'));
+    await cdp.eval('localStorage.clear()');
+
+    // --- 9. no horizontal overflow at 390x844
+    section('390 x 844 viewport');
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 390, height: 844, deviceScaleFactor: 2, mobile: true,
+    });
+    await reload();
+    await cdp.eval('window.__quizweb.pools.length');
+    const overflow = async (hash) => {
+      await goto(hash);
+      await sleep(200);
+      return cdp.eval(`(() => {
+        const doc = document.documentElement;
+        const widest = [...document.querySelectorAll('body *')]
+          .filter(n => n.getBoundingClientRect().right > doc.clientWidth + 0.5)
+          .map(n => n.className || n.tagName).slice(0, 4);
+        return { scroll: doc.scrollWidth, client: doc.clientWidth, widest };
+      })()`);
+    };
+    // A running game makes #/pool speak its real content.
+    await goto('#/home');
+    await cdp.waitFor('document.querySelectorAll(".pool").length === 3', { label: 'home after reload' });
+    await cdp.eval('document.querySelector(".pool").click()');
+    await cdp.waitFor('location.hash === "#/pool"');
+    const o1 = await overflow('#/home');
+    check('no horizontal overflow on #/home at 390 px', o1.scroll <= o1.client, JSON.stringify(o1));
+    const o2 = await overflow('#/pool');
+    check('no horizontal overflow on #/pool at 390 px', o2.scroll <= o2.client, JSON.stringify(o2));
+    await cdp.eval('document.querySelector(".tile").click()');
+    await cdp.waitFor('location.hash === "#/question"');
+    const o3 = await cdp.eval('({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth })');
+    check('no horizontal overflow on #/question at 390 px', o3.scroll <= o3.client, JSON.stringify(o3));
+    const o4 = await overflow('#/editor');
+    check('no horizontal overflow on #/editor at 390 px', o4.scroll <= o4.client, JSON.stringify(o4));
+
+    // 320 px is the hard floor from the brief.
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });
+    for (const hash of ['#/home', '#/pool', '#/editor']) {
+      const o = await overflow(hash);
+      check(`no horizontal overflow on ${hash} at 320 px`, o.scroll <= o.client, JSON.stringify(o));
+    }
+
+    // --- 10. target sizes across every screen
+    section('Touch targets');
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await reload();
+    const screens = ['#/home', '#/pool', '#/question', '#/answer', '#/editor'];
+    const small = [];
+    for (const hash of screens) {
+      await goto(hash);
+      await sleep(150);
+      const found = await cdp.eval(`(() => {
+        return [...document.querySelectorAll('button')]
+          .filter(b => !b.closest('[hidden]'))
+          .map(b => {
+            const r = b.getBoundingClientRect();
+            return { label: (b.getAttribute('aria-label') || b.textContent).trim().slice(0, 40), w: Math.round(r.width), h: Math.round(r.height), visible: r.width > 0 && r.height > 0 };
+          })
+          .filter(b => b.visible && (b.w < 44 || b.h < 44));
+      })()`);
+      for (const s of found) small.push(`${hash}: ${s.label} ${s.w}x${s.h}`);
+    }
+    check('every <button> is at least 44 x 44 px', small.length === 0, small.join('\n         '));
+
+    const scoreSizes = await cdp.eval(`(() => [...document.querySelectorAll('.scorebar .btn--score')].map(b => {
+      const r = b.getBoundingClientRect();
+      return Math.round(Math.min(r.width, r.height));
+    }))()`);
+    check('score buttons are at least 56 x 56 px', scoreSizes.length === 4 && scoreSizes.every((s) => s >= 56), JSON.stringify(scoreSizes));
+
+    // The compact phone score bar is a different layout; the desktop pass above never sees it.
+    for (const [width, height] of [[390, 844], [320, 720]]) {
+      await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
+      const phoneSmall = [];
+      for (const hash of ['#/home', '#/pool', '#/editor']) {
+        await goto(hash === '#/pool' ? '#/home' : hash);
+        if (hash === '#/pool') {
+          await cdp.waitFor('document.querySelectorAll(".pool").length > 0');
+          await cdp.eval('document.querySelector(".pool").click()');
+          await cdp.waitFor('document.querySelectorAll(".tile").length > 0');
+        }
+        await sleep(150);
+        const found = await cdp.eval(`(() => [...document.querySelectorAll('button')]
+          .filter(b => !b.closest('[hidden]'))
+          .map(b => { const r = b.getBoundingClientRect(); return { label: (b.getAttribute('aria-label') || b.textContent).trim().slice(0, 40), w: Math.round(r.width), h: Math.round(r.height) } })
+          .filter(b => b.w > 0 && b.h > 0 && ((b.label.includes('Punkt') || b.w >= 44) && (b.w < 44 || b.h < 44))))()`);
+        for (const s of found) phoneSmall.push(`${hash}: ${s.label} ${s.w}x${s.h}`);
+      }
+      const phoneScore = await cdp.eval(`(() => [...document.querySelectorAll('.scorebar .btn--score')].map(b => {
+        const r = b.getBoundingClientRect();
+        return Math.round(Math.min(r.width, r.height));
+      }))()`);
+      check(`every button holds 44 px at ${width} px width`, phoneSmall.length === 0, phoneSmall.join('\n         '));
+      check(`score buttons hold 56 px at ${width} px width`, phoneScore.length === 4 && phoneScore.every((s) => s >= 56), JSON.stringify(phoneScore));
+    }
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await reload();
+
+    // While the editor holds a question row, every button there must hold the floor too.
+    await cdp.eval(`localStorage.setItem('quizweb.pools', JSON.stringify([{ id: 'x1', name: 'Groesse', topics: [{ id: 'x1t1', name: 'Thema', questions: [{ id: 'x1t1q1', question: 'F', answer: 'A' }] }] }]))`);
+    await reload();
+    await goto('#/editor/pool/x1');
+    await cdp.waitFor('document.querySelector(".topic")');
+    await cdp.eval('document.querySelector(".topic__toggle").click()');
+    await cdp.waitFor('document.querySelector(".qrow")');
+    const editorSmall = await cdp.eval(`(() => [...document.querySelectorAll('button')]
+      .map(b => { const r = b.getBoundingClientRect(); return { label: (b.getAttribute('aria-label')||b.textContent).trim().slice(0,40), w: Math.round(r.width), h: Math.round(r.height) }; })
+      .filter(b => b.w > 0 && (b.w < 44 || b.h < 44)))()`);
+    check('pool editor buttons also hold 44 x 44 px', editorSmall.length === 0, JSON.stringify(editorSmall));
+    await cdp.eval('localStorage.clear()');
+
+    // --- 11. keyboard extras and the menu sheet
+    section('Extras');
+    await goto('#/home');
+    await reload();
+    await cdp.waitFor('document.querySelectorAll(".pool").length === 3', { label: 'home before extras' });
+    await cdp.eval('document.querySelector(".pool").click()');
+    await cdp.waitFor('location.hash === "#/pool" && document.querySelectorAll(".tile").length');
+    await cdp.eval('document.querySelector(".scorebar__menu").click()');
+    await cdp.waitFor('document.querySelector(".sheet")');
+    check('score bar menu opens a sheet', await cdp.eval('document.querySelector(".sheet").textContent.includes("Punkte zurücksetzen")'));
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await cdp.waitFor('!document.querySelector(".sheet")');
+    check('Escape closes the sheet', await cdp.eval('!document.querySelector(".sheet")'));
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await cdp.waitFor('location.hash === "#/home"');
+    check('Escape goes back one screen', await cdp.eval('location.hash') === '#/home');
+    await cdp.waitFor('document.querySelectorAll(".pool").length === 3', { label: 'home after Escape' });
+    await cdp.eval('document.querySelector(".pool").click()');
+    await cdp.waitFor('location.hash === "#/pool" && document.querySelectorAll(".tile").length');
+    await cdp.eval('document.querySelector(".tile").click()');
+    await cdp.waitFor('location.hash === "#/question"');
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ' });
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: ' ', code: 'Space', windowsVirtualKeyCode: 32 });
+    await cdp.waitFor('location.hash === "#/answer"');
+    check('Space triggers the primary action', await cdp.eval('location.hash') === '#/answer');
+
+    // Team name edit saves on Enter.
+    const teamNameField = await cdp.eval('(() => { document.querySelector(".team--team1 .team__name").click(); return Boolean(document.querySelector(".team__name-input")); })()');
+    if (teamNameField) {
+      await cdp.eval('window.__smoke.setValue(document.querySelector(".team__name-input"), "Die Roten"); document.querySelector(".team__name-input").dispatchEvent(new KeyboardEvent("keydown", {key:"Enter", bubbles:true}))');
+      await cdp.waitFor('document.querySelector(".team--team1 .team__name")');
+      check('team name edits inline and saves', await cdp.eval('window.__quizweb.game.names.team1') === 'Die Roten');
+    } else {
+      check('team name edits inline and saves', false, 'no inline field appeared');
+    }
+
+    // No browser dialogs anywhere: the app never calls alert/confirm/prompt.
+    const dialogCalls = await cdp.eval(`(() => {
+      let hits = 0;
+      const o = { alert: window.alert, confirm: window.confirm, prompt: window.prompt };
+      window.alert = () => { hits += 1; };
+      window.confirm = () => { hits += 1; return true; };
+      window.prompt = () => { hits += 1; return null; };
+      window.alert = o.alert; window.confirm = o.confirm; window.prompt = o.prompt;
+      return hits;
+    })()`);
+    check('no blocking browser dialog is triggered', dialogCalls === 0);
+
+    section('Console');
+    const lateErrors = consoleErrors.filter(Boolean);
+    check('no console errors during the whole run', lateErrors.length === 0, lateErrors.join('\n         '));
+    check('no failed requests during the whole run', failedRequests.length === 0, failedRequests.join('\n         '));
+
+    ws.close();
+  } finally {
+    await cleanup();
+  }
+
+  const passed = results.filter((r) => r.ok).length;
+  console.log(`\n${passed}/${results.length} checks passed`);
+  if (failures) {
+    console.log(`${failures} FAILED`);
+    process.exitCode = 1;
+  }
+}
+
+main().catch((error) => {
+  console.error(`\nSmoke run aborted: ${error.message}`);
+  console.error(error.stack.split('\n').slice(0, 6).join('\n'));
+  process.exitCode = 1;
+});

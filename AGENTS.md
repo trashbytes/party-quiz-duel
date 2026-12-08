@@ -1,0 +1,90 @@
+# Quiz-Web
+
+Browser quiz board for a live quiz evening with two teams — a static replacement for an old
+Electron desktop quiz. No framework, no bundler, no build step, no dependencies, no backend:
+`index.html` plus native ES modules and plain CSS.
+
+Live: <https://trashbytes.github.io/quiz-web/>
+
+## Data model
+
+```js
+Pool    { id, name, custom: true, topics: [Topic] }
+Topic   { id, name, questions: [Question] }
+Question{ id, question, answer }
+```
+
+Built-in pools are wrapped at load time from `data/builtin-pools.js` with generated ids
+(`b1`, `b1t3`, `b1t3q7`) and `custom: false`; they are never written back. `data/builtin-pools.js`
+is generated source data (25 topics, 290 questions) — do not edit it by hand, and do not
+derive UI structure from it.
+
+Storage (all reads pass a normalizing validator, all writes are caught, both degrade silently):
+
+| Key | Contents |
+|---|---|
+| `quizweb.pools` | own pools only (`custom: true`) |
+| `quizweb.game` | `{ poolId, topicId, questionId, used: { [topicId]: n }, scores, names }` |
+| `quizweb.ui` | `{ lastPoolId }` — convenience only |
+
+`used[topicId]` is a **count**, not a set: questions are asked in authored order and the next
+question is the first one not yet counted. A question is counted the moment its card is shown.
+Choosing a *different* pool clears `used`; choosing the same pool keeps it.
+
+## JSON format
+
+Export produces an envelope. The importer accepts that envelope, a bare array of pools, a bare
+array of topics, and the original Electron app's `{ "pools": [ [topic, …], … ] }` shape. Every
+shape goes through the same validator in `js/store.js`; imported pools get fresh ids and keep
+the file's order.
+
+```json
+{ "app": "quiz-web", "version": 1, "pools": [
+  { "name": "Mein Pool", "custom": true, "topics": [
+    { "name": "Astronomie", "questions": [
+      { "question": "Welcher Planet ist der Sonne am nächsten?", "answer": "Merkur" } ] } ] } ] }
+```
+
+## Conventions
+
+- **UI text is German** and lives only in `js/strings.js` (flat object, `{n}` placeholders via
+  `format()`). Code, comments, identifiers, README and error strings are English. A second
+  language means a parallel object, not string literals in a view.
+- Vanilla ES modules, one entry point (`js/app.js`). Views under `js/views/` render into
+  `shell.main` and never keep their own state; state lives in `js/app.js` and is persisted
+  through `js/store.js`.
+- All DOM is built with `el()` in `js/app.js`. User data goes in through `text` (textContent)
+  or as text nodes; **`innerHTML` is only for the icon set** in `js/icons.js`.
+- No `alert`/`confirm`/`prompt`. Destructive actions use `inlineConfirm()`; transient feedback
+  uses `toast()`; multi-option actions use `openSheet()`.
+- Every tappable element is a real `<button>` or form field, at least 44 px (score `−`/`+` at
+  least 56 px), `touch-action: manipulation`, no hover-only affordance, no right-click
+  semantics. The score bar is present on every screen.
+- CSS is one file (`css/app.css`) built on the tokens in `DESIGN.md`. Breakpoints: ≥1024 px
+  4-column board, 640–1023 px 3 columns, <640 px 2 columns with a compact score bar,
+  landscape phone (height <480 px) a slim bar.
+
+## Verify in a real browser
+
+```bash
+node --check js/app.js          # and every other module
+node scripts/smoke.mjs          # 57 assertions, headless Chromium over CDP
+```
+
+`scripts/smoke.mjs` starts its own static server, finds Chromium under `~/.cache/ms-playwright`,
+and plays the app: load without console errors, pools and board, question → answer → board,
+exhaustion, score persistence across a reload, editor create → export → delete → import,
+legacy `pools: [[…]]` import, invalid-input handling, corrupt storage, 390 px and 320 px
+layouts, and touch-target sizes. Never weaken an assertion to make it pass; fix the cause.
+
+Run `node scripts/.scratch/audit.mjs`-style checks against phone widths when touching the
+score bar — the smoke run's touch-target check only exercises the desktop width, and the score
+bar has already shipped once with a 28 px team-name target at 390 px.
+
+## Run locally
+
+```bash
+python3 -m http.server 8080     # then open http://localhost:8080
+```
+
+Needs a server, not `file://`, because the app loads module scripts.
