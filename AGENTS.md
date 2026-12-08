@@ -75,11 +75,20 @@ node scripts/smoke.mjs          # 57 assertions, headless Chromium over CDP
 and plays the app: load without console errors, pools and board, question → answer → board,
 exhaustion, score persistence across a reload, editor create → export → delete → import,
 legacy `pools: [[…]]` import, invalid-input handling, corrupt storage, 390 px and 320 px
-layouts, and touch-target sizes. Never weaken an assertion to make it pass; fix the cause.
+layouts, and touch-target sizes **at desktop and phone widths**. Never weaken an assertion to
+make it pass; fix the cause.
 
-Run `node scripts/.scratch/audit.mjs`-style checks against phone widths when touching the
-score bar — the smoke run's touch-target check only exercises the desktop width, and the score
-bar has already shipped once with a 28 px team-name target at 390 px.
+Two traps this suite was extended for, keep both:
+
+- The touch-target check originally ran only at 1280 px, so a 28 px team-name target at 390 px
+  shipped once. Any new score-bar rule must keep name and score at ≥44 px and the `−`/`+` at
+  ≥56 px in the compact phone layout.
+- The original Electron `quiz.json` stores `pools` as an array of topic arrays. The importer
+  wraps that shape before validation; a regression there silently rejects real question sets.
+
+Inline editor fields commit on `input` (question/answer) or on `change`/`blur`/`Enter`
+(names). A headless test that sets `.value` and never blurs will not persist a rename — drive
+the real pointer/keyboard, as a user does.
 
 ## Run locally
 
