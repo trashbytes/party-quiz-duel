@@ -8,6 +8,9 @@ Vanilla JavaScript with native ES modules and plain CSS. No framework, no bundle
 build step, no dependencies, no backend. Everything runs in the browser; question material
 and progress never leave the device.
 
+Live: <https://trashbytes.github.io/quiz-web/> — deployed by GitHub Pages from `main`,
+the repository root is the site root.
+
 ## How to run
 
 Serve the folder over HTTP and open it in a current browser:
