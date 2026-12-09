@@ -79,7 +79,7 @@ the file's order.
 
 ```bash
 node --check js/app.js          # and every other module
-node scripts/smoke.mjs          # 124 assertions, headless Chromium over CDP
+node scripts/smoke.mjs          # 126 assertions, headless Chromium over CDP
 ```
 
 `scripts/smoke.mjs` starts its own static server, finds Chromium under `~/.cache/ms-playwright`,
@@ -116,6 +116,10 @@ Editor structure, do not regress it:
   a new topic open their editor right away — they are empty and that is where the work goes.
 - **The pool list has no rename and no duplicate action.** It carries open, export and
   delete; renaming belongs to the pool editor.
+- **Export lives in `js/export.js`, offered where the thing being exported sits.** The pool
+  list has it per row and as "Alle exportieren"; the pool editor has it beside its add button,
+  because that is where a pool is put together. Both write the same envelope and file name, and
+  when the browser blocks the download the import screen opens with the JSON ready to copy.
 - **Import lives on `#/import` only.** Anything that imports goes through the import screen.
 
 Two traps this suite was extended for, keep both:

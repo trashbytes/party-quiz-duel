@@ -8,6 +8,7 @@ import {
 } from '../app.js';
 import { newId, countPool, format } from '../store.js';
 import { enableReorder, indexOfItem } from './reorder.js';
+import { exportPool } from '../export.js';
 
 /**
  * Runs the callback once the DOM of the current paint exists.
@@ -71,11 +72,17 @@ export function renderPoolEditor(poolId) {
   }
 
   // The action sits under the list, where the topic it creates will appear.
+  // Same pair as the pool list: create under it, export beside it.
   body.append(el('div', { class: 'editor__bar' }, [
     actionButton(strings.newTopic, {
       className: 'btn--primary', iconName: 'plusBox',
       onClick: () => addTopic(pool),
     }),
+    pool.topics.length > 0
+      ? actionButton(strings.exportAction, {
+        className: 'btn--ghost', iconName: 'download', onClick: () => exportPool(pool),
+      })
+      : null,
   ]));
 
   return {

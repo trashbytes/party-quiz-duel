@@ -630,6 +630,20 @@ async function main() {
     check('the add button sits under the question list',
       await cdp.eval('Boolean(document.querySelector(".questions + .editor__bar"))'));
 
+    // The pool editor carries the same export beside its add button.
+    await goto(`#/editor/pool/${newPoolId}`);
+    await cdp.waitFor('document.querySelector(".editor__bar")');
+    check('the pool editor offers export beside the add button',
+      await cdp.eval('[...document.querySelectorAll(".editor__bar button")].map(b => b.textContent.trim()).join("|")').then((t) => t.includes('Exportieren') && t.includes('Thema hinzufügen')));
+    const poolDownload = await exportViaDownload(cdp, root, '.editor__bar', 'Exportieren');
+    let poolExport = null;
+    if (poolDownload) {
+      try { poolExport = JSON.parse(poolDownload.text); } catch { poolExport = null; }
+    }
+    check('export from the pool editor writes this pool only',
+      Boolean(poolExport) && poolExport.pools.length === 1 && poolExport.pools[0].name === 'Probelauf',
+      poolDownload ? poolDownload.text.slice(0, 200) : 'no download');
+
     // Export through the real download flow.
     await goto('#/editor');
     await cdp.waitFor('location.hash === "#/editor" && document.querySelector(".row[data-pool-id]")');
