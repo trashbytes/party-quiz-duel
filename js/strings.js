@@ -28,7 +28,6 @@ export const strings = {
   openImportHint: 'JSON-Datei oder eingefügtes JSON',
   emptyPool: 'Dieser Pool enthält noch keine Themen.',
   emptyPoolAction: 'Zum Editor',
-  poolChanged: 'Neuer Pool — alle Fragen wieder offen.',
   storageNotice: 'Speicher nicht verfügbar — der Fortschritt gilt nur für diesen Tab, bis er geschlossen wird.',
 
   // Board

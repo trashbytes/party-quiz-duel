@@ -94,9 +94,6 @@ export function choosePool(poolId) {
     return;
   }
   navigate('#/pool');
-  if (changed) {
-    sessionStorage.setItem('partyquizduel.notice', strings.poolChanged);
-  }
 }
 
 function shelfItem(iconName, label, hint, onClick) {

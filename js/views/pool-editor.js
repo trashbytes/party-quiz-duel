@@ -141,9 +141,11 @@ function addTopic(pool) {
   let name = strings.newTopicName;
   let n = 2;
   while (taken.has(name)) { name = `${strings.newTopicName} ${n}`; n += 1; }
-  pool.topics.push({ id: newId(), name, shuffle: false, questions: [] });
+  const topic = { id: newId(), name, shuffle: false, questions: [] };
+  pool.topics.push(topic);
   savePools();
-  repaint(pool.id);
+  // A fresh topic is empty: open it, that is where the questions are added.
+  location.hash = `#/editor/pool/${pool.id}/topic/${topic.id}`;
 }
 
 function askDeleteTopic(row, pool, topic) {

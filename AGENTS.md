@@ -112,7 +112,8 @@ Editor structure, do not regress it:
   focuses its text field through `afterPaint()`; with rAF that silently never happened in a
   background tab. The suite neutralises rAF and requires the field to be focused anyway.
 - **Adding happens under the list it adds to.** "Neuer Pool", "Thema hinzufügen" and
-  "Frage hinzufügen" sit directly below their list, where the new row appears.
+  "Frage hinzufügen" sit directly below their list, where the new row appears. A new pool and
+  a new topic open their editor right away — they are empty and that is where the work goes.
 - **The pool list has no rename and no duplicate action.** It carries open, export and
   delete; renaming belongs to the pool editor.
 - **Import lives on `#/import` only.** Anything that imports goes through the import screen.
@@ -128,6 +129,9 @@ Two traps this suite was extended for, keep both:
 - **Short-window rules need a width guard.** The landscape-phone block keyed only on
   `max-height: 480px`, so a desktop window dragged short got the compressed phone bar. It is
   now `and (max-width: 959px)`.
+- **The tick row is always drawn.** One tick per question, shrinking to fit any count: the
+  track is the room's only read on how much of a topic is gone, so it never disappears for a
+  topic with one question or twenty.
 - **A board tile is its own panel, never a cell of a shared canvas.** The board used to draw
   one tinted sheet with hairline rules between cells and then measured a cell after paint to
   `clip-path` the leftover columns away — with 13 topics at 1440 px that clipped three of
@@ -143,6 +147,9 @@ Two traps this suite was extended for, keep both:
   column stacks score and steppers when it is narrow (320 px, landscape phone). The team name
   is a label, never a control: renaming lives in the `Teams` sheet, because a tappable name
   turned a resting thumb into an input field mid-game.
+- **Sheets are bottom sheets on a phone.** Below 640 px a sheet rises from the bottom edge
+  (full width, safe-area padding) instead of under the bar; the context menus are only usable
+  with a thumb if the actions sit where the thumb already is.
 - **Question progress is reset from a context menu, not from the teams sheet.** The `⋯`
   button on a pool row resets every topic of that pool; on a topic row it resets the topic or
   only its last asked question (`resetPoolQuestions` / `resetTopicQuestions` in `js/app.js`).

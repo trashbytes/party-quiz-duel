@@ -199,10 +199,16 @@ export function openSheet({ title, content, onClose = null }) {
   const body = el('div', { class: 'sheet__body' }, content);
   sheet.append(head, body);
   sheetRoot.append(backdrop, sheet);
-  // A sheet belongs to the button that opened it: it drops from under the bar instead of
-  // appearing in the opposite corner from the menu icon.
-  sheet.style.top = `${Math.round(header.getBoundingClientRect().bottom + 8)}px`;
-  sheet.style.bottom = 'auto';
+  // A sheet belongs to the button that opened it: on a wide screen it drops from under the
+  // bar, on a phone it rises as a bottom sheet where the thumb already is.
+  if (window.matchMedia('(max-width: 639px)').matches) {
+    sheet.classList.add('sheet--docked');
+    sheet.style.top = 'auto';
+    sheet.style.bottom = '0';
+  } else {
+    sheet.style.top = `${Math.round(header.getBoundingClientRect().bottom + 8)}px`;
+    sheet.style.bottom = 'auto';
+  }
 
   const previouslyFocused = document.activeElement;
   const finish = (runOnClose) => {

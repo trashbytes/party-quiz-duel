@@ -721,6 +721,7 @@ h2 {
   line-height: 1.14;
   letter-spacing: -0.02em;
   text-wrap: balance;
+  hyphens: auto;
   color: var(--ink);
 }
 
@@ -740,10 +741,13 @@ h2 {
   align-items: flex-end;
   gap: 3px;
   height: 14px;
+  width: 100%;
 }
 
 .tick {
-  width: 5px;
+  flex: 1 1 0;
+  min-width: 2px;
+  max-width: 6px;
   height: 14px;
   background: rgba(255, 255, 255, 0.34);
 }
@@ -1191,6 +1195,17 @@ h2 {
 @keyframes sheet-in {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+.sheet--docked {
+  left: 0;
+  right: 0;
+  width: 100%;
+  border-radius: 0;
+  border-left: 0;
+  border-right: 0;
+  border-bottom: 0;
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .sheet__head {
@@ -1885,7 +1900,7 @@ button.row__main:active {
     gap: 2px;
   }
   .tick {
-    width: 4px;
+    max-width: 5px;
     height: 12px;
   }
   /* Two teams per row, so four or six teams still read on a phone. */

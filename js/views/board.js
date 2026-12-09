@@ -22,9 +22,6 @@ export function renderBoard() {
     };
   }
 
-  // A notice set by pool selection is shown once, inline, and then dropped.
-  const notice = sessionStorage.getItem('partyquizduel.notice');
-  if (notice) sessionStorage.removeItem('partyquizduel.notice');
 
   const { topics: topicCount, questions: questionCount } = countPool(pool);
   const board = el('div', { class: 'board', role: 'list' });
@@ -41,7 +38,6 @@ export function renderBoard() {
   }
 
   const body = el('div', { class: 'boardwrap' });
-  if (notice) body.append(el('p', { class: 'notice', role: 'status', text: notice }));
   if (pool.topics.length === 0) {
     body.append(el('div', { class: 'empty empty--pool' }, [
       el('p', { class: 'empty__text', text: strings.emptyPool }),
@@ -115,11 +111,11 @@ function openTopic(topicId) {
 }
 
 /**
- * One tick per question, filled up to `used`. Ten ticks read as a bar from across a room;
- * beyond twelve the row would stop being countable, so the figure alone carries it then.
+ * One tick per question, filled up to `used` — always drawn: the track is how the room sees
+ * at a glance how much of a topic is gone. The ticks shrink to fit any count.
  */
 function tickRow(used, total) {
-  if (total < 2 || total > 12) return null;
+  if (total < 1) return null;
   const row = el('span', { class: 'tile__ticks', 'aria-hidden': 'true' });
   for (let i = 0; i < total; i += 1) {
     row.append(el('span', { class: i < used ? 'tick tick--on' : 'tick' }));

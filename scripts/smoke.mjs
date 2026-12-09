@@ -575,13 +575,11 @@ async function main() {
     await cdp.waitFor('document.querySelector(".bar__title").textContent === "Probelauf"', { label: 'pool renamed' });
 
     await cdp.eval('window.__smoke.button("Thema hinzufügen").click()');
-    await cdp.waitFor('document.querySelector(".topic-row")');
-    check('a new topic lands on the pool level, without question fields',
-      await cdp.eval('document.querySelectorAll(".qrow").length') === 0);
-    await cdp.eval('document.querySelector(".topic-row__main").click()');
     await cdp.waitFor('location.hash.includes("/topic/")');
     const newTopicId = await cdp.eval('location.hash.split("/").pop()');
-    check('opening a topic opens its own screen', Boolean(newTopicId), newTopicId);
+    check('a new topic opens its own editor', Boolean(newTopicId), newTopicId);
+    check('the fresh topic starts without questions',
+      await cdp.eval('document.querySelectorAll(".qrow").length') === 0);
 
     await cdp.eval('document.querySelector(".namebar__name").click()');
     await cdp.waitFor('document.querySelector(".namebar__field")');
