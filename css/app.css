@@ -963,6 +963,10 @@ h2 {
 
 /* ---------- score dock ---------- */
 
+.scorebar[hidden] {
+  display: none;
+}
+
 .scorebar {
   --teams: 2;
   position: relative;

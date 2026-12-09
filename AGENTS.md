@@ -65,9 +65,11 @@ the file's order.
   uses `toast()`; multi-option actions use `openSheet()`.
 - Every tappable element is a real `<button>` or form field, at least 44 px (score `−`/`+` at
   least 56 px), `touch-action: manipulation`, no hover-only affordance, no right-click
-  semantics. The score dock is present on every screen and carries the standing only —
-  name, score, steppers, nothing else: no percentages, no share bar. The menu lives in the
-  screen bar and its sheet opens under it; the leading team is marked with a small crown.
+  semantics. The score dock shows on the play screens only (`home`, `pool`, `question`,
+  `answer`); the editors and the import screen are setup tools and hide it (`TOOL_SCREENS`
+  in `js/app.js`). It carries the standing only — name, score, steppers, nothing else. The
+  menu lives in the screen bar and its sheet opens under it; the leading team is marked with
+  a small crown.
 - CSS is one file (`css/app.css`) built on the tokens in `DESIGN.md`. Breakpoints: ≥1024 px
   4-column board, 640–1023 px 3 columns, <640 px 2 columns. The dock is one column per team
   on desktop and stays one row of teams on a landscape phone; below 640 px it wraps two teams
@@ -77,7 +79,7 @@ the file's order.
 
 ```bash
 node --check js/app.js          # and every other module
-node scripts/smoke.mjs          # 108 assertions, headless Chromium over CDP
+node scripts/smoke.mjs          # 109 assertions, headless Chromium over CDP
 ```
 
 `scripts/smoke.mjs` starts its own static server, finds Chromium under `~/.cache/ms-playwright`,

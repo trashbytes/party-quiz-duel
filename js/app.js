@@ -362,6 +362,9 @@ function paint(descriptor) {
     main.append(descriptor.body);
   }
 
+  // The dock belongs to the running game. The editors and the import screen are setup
+  // tools: there the room is not being played, so the standing stays out of the way.
+  footer.hidden = TOOL_SCREENS.has(state.route.name);
   renderScoreBar();
   document.body.dataset.screen = state.route.name;
   // A long topic name that was cut off in the bar stays reachable in full.
@@ -374,6 +377,9 @@ function paint(descriptor) {
 }
 
 export const shell = { header, main, footer };
+
+/** Screens that are setup tools, not play: the score dock is hidden there. */
+const TOOL_SCREENS = new Set(['editor', 'poolEditor', 'topicEditor', 'import']);
 
 // ---------- score bar ----------
 

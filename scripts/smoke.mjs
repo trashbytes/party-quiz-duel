@@ -524,15 +524,26 @@ async function main() {
     check('the last two teams cannot be removed', removeFloor.teams === 2 && removeFloor.confirm === false, JSON.stringify(removeFloor));
     await cdp.eval('document.querySelector(".sheet__close").click()');
 
-    // The score bar is present on every screen.
-    const barOn = async () => cdp.eval('Boolean(document.querySelector(".scorebar .team--team1 [data-step=plus]"))');
-    let everywhere = true;
-    for (const hash of ['#/home', '#/pool', '#/question', '#/answer', '#/editor']) {
+    // The dock belongs to the play screens; the editors and import are setup tools.
+    const dockShown = async () => cdp.eval(`(() => {
+      const bar = document.querySelector('.scorebar');
+      return Boolean(bar) && getComputedStyle(bar).display !== 'none' && Boolean(bar.querySelector('.team--team1 [data-step=plus]'));
+    })()`);
+    let playOk = true;
+    for (const hash of ['#/home', '#/pool', '#/question', '#/answer']) {
       await goto(hash);
       await sleep(120);
-      if (!(await barOn())) everywhere = false;
+      if (!(await dockShown())) playOk = false;
     }
-    check('score bar is present on every screen', everywhere);
+    check('the score dock is visible on the play screens', playOk);
+
+    let toolsOk = true;
+    for (const hash of ['#/editor', '#/import']) {
+      await goto(hash);
+      await sleep(120);
+      if (await dockShown()) toolsOk = false;
+    }
+    check('the score dock stays out of the editors and the import screen', toolsOk);
 
     // --- 8. editor round trip
     section('Editor round trip');
@@ -921,6 +932,10 @@ async function main() {
     }
     check('every <button> is at least 44 x 44 px', small.length === 0, small.join('\n         '));
 
+    // Measure the steppers on a play screen: in the editor the dock is hidden and every
+    // rect would read 0.
+    await goto('#/pool');
+    await sleep(150);
     const scoreSizes = await cdp.eval(`(() => [...document.querySelectorAll('.scorebar .btn--score')].map(b => {
       const r = b.getBoundingClientRect();
       return Math.round(Math.min(r.width, r.height));
@@ -945,6 +960,8 @@ async function main() {
           .filter(b => b.w > 0 && b.h > 0 && ((b.label.includes('Punkt') || b.w >= 44) && (b.w < 44 || b.h < 44))))()`);
         for (const s of found) phoneSmall.push(`${hash}: ${s.label} ${s.w}x${s.h}`);
       }
+      await goto('#/pool');
+      await sleep(150);
       const phoneScore = await cdp.eval(`(() => [...document.querySelectorAll('.scorebar .btn--score')].map(b => {
         const r = b.getBoundingClientRect();
         return Math.round(Math.min(r.width, r.height));
