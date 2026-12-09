@@ -158,10 +158,11 @@ Two traps this suite was extended for, keep both:
 - **Sheets are bottom sheets on a phone.** Below 640 px a sheet rises from the bottom edge
   (full width, safe-area padding) instead of under the bar; the context menus are only usable
   with a thumb if the actions sit where the thumb already is.
-- **Question progress is reset on the play screens, never in an editor.** A `⋯` in the bar
-  of the board resets every topic of the pool; on the question and answer card it offers the
-  topic's last question or all of them (`openResetMenu` in `js/app.js`). Editing is for
-  writing questions, a round is where a question has to go back into the pool.
+- **Question progress is reset from the card it belongs to, never from the bar.** A `⋯` in a
+  topic tile's corner reopens that topic's last question or all of them; a pool card carries
+  the reset for the whole pool (`openResetMenu` in `js/app.js`). A finished tile keeps its
+  menu live — that is exactly when a reset is wanted. The bar carries the `Teams` menu only,
+  and the editors carry no reset at all: editing writes questions, a round puts them back.
 - The touch-target check originally ran only at 1280 px, so a 28 px team-name target at 390 px
   shipped once. Any new score-bar rule must keep name and score at ≥44 px and the `−`/`+` at
   ≥56 px in the compact phone layout.
