@@ -403,6 +403,7 @@ async function main() {
     const after = await cdp.eval('window.__partyquizduel.game.teams[0].score');
     check('"+" on team 1 increments the score', after === before + 1, `${before} -> ${after}`);
     check('score bar shows the new score', await cdp.eval('document.querySelector(".team--team1 .team__score").textContent') === String(after));
+
     await reload();
     const afterReload = await cdp.eval('window.__partyquizduel.game.teams[0].score');
     check('score survives a reload', afterReload === after, `${after} -> ${afterReload}`);
@@ -415,6 +416,29 @@ async function main() {
     await cdp.waitFor('document.querySelectorAll(".tile").length');
     const disabledAfterReload = await cdp.eval('document.querySelectorAll(".tile:disabled").length');
     check('the exhausted tile is still exhausted after a reload', disabledAfterReload === 1, String(disabledAfterReload));
+    // The crown is part of the standing: it moves on the same tap that changes the score.
+    const crowns = await cdp.eval(`(() => {
+      const plus = (team) => document.querySelector('.team--' + team + ' [data-step=plus]');
+      const score = (i) => window.__partyquizduel.game.teams[i].score;
+      const leads = () => [...document.querySelectorAll('.team--leading')].map(t => t.dataset.team).sort();
+      let guard = 0;
+      while (score(1) <= score(0) && guard++ < 20) plus('team2').click();
+      const second = leads();
+      guard = 0;
+      while (score(0) <= score(1) && guard++ < 20) plus('team1').click();
+      const first = leads();
+      return {
+        second, first,
+        crown1: document.querySelectorAll('.team--team1 .team__crown').length,
+        crown2: document.querySelectorAll('.team--team2 .team__crown').length,
+      };
+    })()`);
+    check('the crown moves on the tap that changes the lead',
+      JSON.stringify(crowns.second) === JSON.stringify(['team2'])
+        && JSON.stringify(crowns.first) === JSON.stringify(['team1'])
+        && crowns.crown1 === 1 && crowns.crown2 === 0,
+      JSON.stringify(crowns));
+
 
     // --- 7b. two to six teams
     section('Teams');

@@ -386,9 +386,15 @@ function renderScoreBar() {
   for (const team of teams) footer.append(scoreHalf(team));
 }
 
-function scoreHalf(team) {
+/** Every team that currently holds the highest score, unless nobody has scored yet. */
+function leaders() {
   const best = Math.max(...state.game.teams.map((t) => t.score));
-  const leading = best > 0 && team.score === best;
+  if (best <= 0) return new Set();
+  return new Set(state.game.teams.filter((t) => t.score === best).map((t) => t.id));
+}
+
+function scoreHalf(team) {
+  const leading = leaders().has(team.id);
   const half = el('div', {
     class: `team team--${team.id}${leading ? ' team--leading' : ''}`,
     dataset: { team: team.id },
@@ -400,12 +406,7 @@ function scoreHalf(team) {
     title: strings.editTeamNames,
     'aria-label': `${strings.teamNameLabel}: ${team.name}${leading ? ` — ${strings.leadingTeam}` : ''} — ${strings.editTeamNames}`,
   }, team.name);
-  if (leading) {
-    // A crown on the name says "in front" without spending a line of the dock on it.
-    const crown = el('span', { class: 'team__crown', 'aria-hidden': 'true' });
-    crown.innerHTML = icon('crown');
-    nameButton.append(crown);
-  }
+  if (leading) nameButton.append(crownNode());
   nameButton.addEventListener('click', () => startRenameTeam(team.id, nameButton));
 
   const value = el('span', {
@@ -445,6 +446,31 @@ function formatScore(score) {
   return num(score);
 }
 
+/** Moves the crowns without repainting the dock: the button under the finger must stay put. */
+function refreshLeaders() {
+  const leading = leaders();
+  for (const half of footer.querySelectorAll('.team')) {
+    const team = findTeam(half.dataset.team);
+    if (!team) continue;
+    const isLeading = leading.has(team.id);
+    half.classList.toggle('team--leading', isLeading);
+    const name = half.querySelector('.team__name');
+    if (!name) continue; // being renamed right now; the next paint settles it
+    const crown = name.querySelector('.team__crown');
+    if (isLeading && !crown) name.append(crownNode());
+    else if (!isLeading && crown) crown.remove();
+    name.setAttribute('aria-label',
+      `${strings.teamNameLabel}: ${team.name}${isLeading ? ` — ${strings.leadingTeam}` : ''} — ${strings.editTeamNames}`);
+  }
+}
+
+/** The crown itself. Markup comes from the icon set, never from user data. */
+function crownNode() {
+  const crown = el('span', { class: 'team__crown', 'aria-hidden': 'true' });
+  crown.innerHTML = icon('crown');
+  return crown;
+}
+
 function findTeam(teamId) {
   return state.game.teams.find((t) => t.id === teamId) || null;
 }
@@ -460,6 +486,7 @@ function changeScore(teamId, delta) {
   const value = half.querySelector('.team__score');
   value.textContent = formatScore(team.score);
   value.setAttribute('aria-label', `${team.name}: ${num(team.score)} ${team.score === 1 ? 'Punkt' : 'Punkte'}`);
+  refreshLeaders();
 }
 
 export function startRenameTeam(teamId, nameNode) {
