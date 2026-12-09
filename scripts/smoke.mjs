@@ -390,10 +390,12 @@ async function main() {
       }
       const state = await cdp.eval(`(() => {
         const tile = [...document.querySelectorAll('.tile')].find(t => t.querySelector('.tile__name').textContent === ${JSON.stringify(five.name)});
-        return { disabled: tile.disabled, label: tile.textContent, used: tile.querySelector('.tile__used').textContent, total: tile.querySelector('.tile__total').textContent };
+        return { disabled: tile.disabled, done: tile.classList.contains('tile--done'), label: tile.getAttribute('aria-label') || '', used: tile.querySelector('.tile__used').textContent, total: tile.querySelector('.tile__total').textContent };
       })()`);
       check('exhausting a 5-question topic disables the tile', state.disabled === true, JSON.stringify(state));
-      check('exhausted tile is labelled "Durchgespielt" and shows 5 / 5', state.label.includes('Durchgespielt') && state.used === '5' && state.total === '5', JSON.stringify(state));
+      check('an exhausted tile is recessed, keeps its full 5 / 5 and stays named for screen readers',
+        state.done === true && state.used === '5' && state.total === '5' && state.label.toLowerCase().includes('durchgespielt'),
+        JSON.stringify(state));
     }
 
     // --- 7. score
@@ -545,7 +547,7 @@ async function main() {
       await cdp.eval('Boolean(document.querySelector(".topics + .editor__bar") || document.querySelector(".empty--editor + .editor__bar"))'));
 
     // Renaming has its own field and its own Save/Cancel.
-    await cdp.eval('window.__smoke.button("Umbenennen").click()');
+    await cdp.eval('document.querySelector(".namebar__name").click()');
     await cdp.waitFor('document.querySelector(".namebar__field")');
     check('renaming offers an explicit save and cancel',
       await cdp.eval('Boolean(window.__smoke.button("Speichern")) && Boolean(window.__smoke.button("Abbrechen"))'));
@@ -555,7 +557,7 @@ async function main() {
     check('cancelling a rename keeps the old name',
       await cdp.eval(`window.__partyquizduel.pools.find(p => p.id === ${JSON.stringify(newPoolId)}).name`) !== 'Verworfen');
 
-    await cdp.eval('window.__smoke.button("Umbenennen").click()');
+    await cdp.eval('document.querySelector(".namebar__name").click()');
     await cdp.waitFor('document.querySelector(".namebar__field")');
     await cdp.eval('window.__smoke.setValue(document.querySelector(".namebar__field"), "Probelauf")');
     await cdp.eval('window.__smoke.button("Speichern").click()');
@@ -570,7 +572,7 @@ async function main() {
     const newTopicId = await cdp.eval('location.hash.split("/").pop()');
     check('opening a topic opens its own screen', Boolean(newTopicId), newTopicId);
 
-    await cdp.eval('window.__smoke.button("Umbenennen").click()');
+    await cdp.eval('document.querySelector(".namebar__name").click()');
     await cdp.waitFor('document.querySelector(".namebar__field")');
     await cdp.eval('window.__smoke.setValue(document.querySelector(".namebar__field"), "Hauptthema")');
     await cdp.eval('window.__smoke.button("Speichern").click()');

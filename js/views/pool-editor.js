@@ -322,13 +322,22 @@ function nameBar({ name, meta, fieldLabel, onSave }) {
   const bar = el('div', { class: 'namebar' });
 
   const show = () => {
-    bar.replaceChildren(
-      el('div', { class: 'namebar__text' }, [
-        el('h2', { class: 'namebar__name', text: name }),
-        el('p', { class: 'namebar__meta', text: meta }),
-      ]),
-      actionButton(strings.renameAction, { className: 'btn--ghost btn--sm', onClick: edit }),
-    );
+    // The name is the button: no separate "Umbenennen" hanging in the row, and the same
+    // gesture as renaming a team in the dock.
+    const title = el('button', {
+      type: 'button',
+      class: 'namebar__name',
+      title: strings.renameAction,
+      'aria-label': `${name} — ${strings.renameAction}`,
+    }, name);
+    title.addEventListener('click', edit);
+    const pencil = el('span', { 'aria-hidden': 'true' });
+    pencil.innerHTML = icon('edit');
+    title.append(pencil);
+    bar.replaceChildren(el('div', { class: 'namebar__text' }, [
+      title,
+      el('p', { class: 'namebar__meta', text: meta }),
+    ]));
   };
 
   const edit = () => {

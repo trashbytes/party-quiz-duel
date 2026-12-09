@@ -52,12 +52,12 @@ Card text is left-aligned and balanced, and the display measure lives on the dis
 
 ## Components
 
-- **Screen shell**: full-viewport grid, `header` (back + title + menu — no brand block: the screen title is the identity), `main` (scrolls if needed), `footer` (score dock). The dock is visible on every screen.
+- **Screen shell**: full-viewport grid, `header` (back + title + menu — no brand block: the screen title is the identity, and the bar keeps one fixed height so it never jumps), `main` (scrolls if needed), `footer` (score dock). The dock is visible on every screen.
 - **Board**: a gap grid of independent tiles — 4 columns ≥1024 px, 3 columns 640–1023 px, 2 columns below. Each tile is its own bordered panel: topic name, a row of ticks (one per question, filled to `used`), then `7 / 10 Fragen`. Exhausted tiles recess, strike their name and turn their ticks `--danger`. An incomplete last row simply ends; nothing is measured or clipped.
 - **Score dock**: one column per team, two to six teams, separated by 1 px gaps over the line colour. Each column carries the editable team name (tap to rename), a small orange crown on every team that currently leads, the score, and a `−` / `+` pair of 56 px buttons beside it. A 3 px hairline along the bottom of each column is that team's share of all points. The menu is a button in the screen bar, never in the dock.
 - **Question card / answer card**: full-stage panel, one large text block, one wide bottom action (`Antwort zeigen` → `Weiter`). The answer card tints its ground `--accent-soft` and sets the answer in `--accent`.
 - **Home**: pool tiles at full width (one pool takes the whole measure), then a `Werkzeuge` block with Editor and Import.
-- **Editor**: pool list → pool detail (its topics) → topic detail (its questions). Two levels, never one long page. Rows reorder by dragging a grip (pointer events, so finger and mouse behave the same; arrow keys move a focused grip). Renaming opens a field with `Speichern` and `Abbrechen`; there is no inline rename on the pool list. Deleting asks inline. A topic carries a `Zufällige Reihenfolge` switch.
+- **Editor**: pool list → pool detail (its topics) → topic detail (its questions). Two levels, never one long page. A name is a button with a pencil; tapping it opens the field with `Speichern` and `Abbrechen`. Rows reorder by dragging a grip (pointer events, so finger and mouse behave the same; arrow keys move a focused grip). Renaming opens a field with `Speichern` and `Abbrechen`; there is no inline rename on the pool list. Deleting asks inline. A topic carries a `Zufällige Reihenfolge` switch.
 - **Import/export**: export as file download and as copyable text; import via file picker and via textarea paste.
 
 ## Interaction rules

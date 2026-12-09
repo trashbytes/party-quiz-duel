@@ -82,8 +82,8 @@ function topicTile(pool, topic, { used, total, exhausted, disabled }) {
     el('span', { class: 'tile__total', text: String(total) }),
     el('span', { class: 'tile__unit', text: total === 1 ? 'Frage' : 'Fragen' }),
   ]);
+  // An exhausted topic says it with its full ticks and a recessed tile: no word needed.
   const meta = el('span', { class: 'tile__meta' }, [
-    exhausted ? el('span', { class: 'tile__tag', text: strings.exhausted }) : null,
     total === 0 ? el('span', { class: 'tile__tag', text: strings.noQuestions }) : null,
     tickRow(used, total),
     exhausted || total === 0 ? null : count,

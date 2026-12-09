@@ -102,9 +102,10 @@ Editor structure, do not regress it:
 - **Reordering is drag and drop on a handle, plus the arrow keys.** `js/views/reorder.js`
   drives it from pointer events, so mouse, pen and finger take the same path; the handle is a
   real button and ArrowUp/ArrowDown move the item for keyboard users. No HTML5 `draggable`.
-- **Every inline edit has a visible way out.** Renaming opens a field with `Speichern` and
-  `Abbrechen` (`nameBar()`); a field that only committed on blur left the user without one.
-  There is no inline rename on the pool list — the name belongs to the pool editor.
+- **Every inline edit has a visible way out.** The name itself is the button (with a pencil)
+  and opens a field with `Speichern` and `Abbrechen` (`nameBar()`); a field that only
+  committed on blur left the user without one. There is no inline rename on the pool list —
+  the name belongs to the pool editor.
 - **Focus after a repaint uses `setTimeout`, never `requestAnimationFrame`.** A new question
   focuses its text field through `afterPaint()`; with rAF that silently never happened in a
   background tab. The suite neutralises rAF and requires the field to be focused anyway.
@@ -132,6 +133,9 @@ Two traps this suite was extended for, keep both:
   border, so an incomplete last row simply ends. Do not reintroduce a measured clip, a
   `--cols`/`--clip-r` pair, a `fitBoard`/`attachBoards` pass or a ResizeObserver for the
   board: nothing about the board is measured any more, and the suite asserts exactly that.
+- **The bar keeps one height on every screen.** A title with a subtitle and a title without
+  one used to give the bar two heights, so it jumped on each navigation. `.bar__inner` is a
+  fixed 76 px (64 px phone, 52 px landscape); never size it from its content.
 - **The dock is a grid of `--teams` columns plus one gap over the line colour.** Five and six
   teams shrink the figures and tighten the padding; the steppers never go below 56 px, so a
   column stacks score and steppers when it is narrow (320 px, landscape phone). The name

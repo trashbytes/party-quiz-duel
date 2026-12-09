@@ -172,8 +172,10 @@ h2 {
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 64px;
-  padding: 10px clamp(12px, 1.6vw, 24px);
+  /* One height for every screen: a title with a subtitle and a title without one used to
+     give the bar two different heights, so it jumped on every navigation. */
+  height: 76px;
+  padding: 0 clamp(12px, 1.6vw, 24px);
   min-width: 0;
 }
 
@@ -781,22 +783,24 @@ h2 {
 
 .tile--done,
 .tile--empty {
-  background: var(--bg);
-  border-color: var(--line);
+  background: transparent;
+  border-color: rgba(255, 255, 255, 0.06);
   cursor: not-allowed;
 }
 
-.tile--done .tick--on,
-.tile--empty .tick--on {
-  background: var(--danger);
+/* A played-out topic is greyed out and its track is full — that is the whole message. */
+.tile--done .tile__name {
+  color: #6f6f6f;
 }
 
-.tile--done .tile__used,
-.tile--empty .tile__used {
-  color: var(--danger);
+.tile--done .tick--on {
+  background: rgba(255, 255, 255, 0.3);
 }
 
-.tile--done .tile__name,
+.tile--done .tile__used {
+  color: var(--muted);
+}
+
 .tile--empty .tile__name {
   color: var(--muted);
   text-decoration: line-through;
@@ -1544,10 +1548,36 @@ button.row__main:active {
 }
 
 .namebar__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
   font-size: clamp(21px, 2.2vw, 28px);
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.namebar__name .ico {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  opacity: 0.55;
+  transition: opacity var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+
+.namebar__name:hover .ico,
+.namebar__name:focus-visible .ico {
+  opacity: 1;
+  color: var(--accent);
 }
 
 .namebar__meta {
@@ -1945,8 +1975,7 @@ button.row__main:active {
     min-height: 56px;
   }
   .bar__inner {
-    min-height: 52px;
-    padding-block: 4px;
+    height: 52px;
   }
   .stage--page {
     padding: 10px;
