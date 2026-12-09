@@ -972,6 +972,53 @@ async function main() {
     check('no reset on the topic row',
       await cdp.eval(`[...document.querySelectorAll('.topic-row button')].filter((b) => (b.getAttribute('aria-label') || '').includes('Mehr')).length`) === 0);
 
+    // --- 10d. back never walks into a screen that is already done
+    section('Back');
+    await cdp.eval(`localStorage.setItem('partyquizduel.pools', JSON.stringify([{ id: 'b1', name: 'Back', topics: [{ id: 'b1t', name: 'Thema', questions: [
+      { id: 'b1q1', question: 'Eins?', answer: 'A' },
+      { id: 'b1q2', question: 'Zwei?', answer: 'B' },
+      { id: 'b1q3', question: 'Drei?', answer: 'C' }] }] }]))`);
+    await cdp.eval(`localStorage.setItem('partyquizduel.game', JSON.stringify({ poolId: 'b1', topicId: 'b1t', questionId: null, used: {}, orders: {}, teams: [{ id: 'team1', name: 'A', score: 0 }, { id: 'team2', name: 'B', score: 0 }] }))`);
+    await reload();
+    await goto('#/home');
+    await cdp.waitFor('document.querySelector(".pool[data-pool-id=\\"b1\\"]")');
+    await cdp.eval('document.querySelector(".pool[data-pool-id=\\"b1\\"]").click()');
+    await cdp.waitFor('document.querySelector(".tile")');
+    await cdp.eval('document.querySelector(".tile").click()');
+    await cdp.waitFor('location.hash === "#/question"');
+    await cdp.eval('window.__smoke.button("Antwort zeigen").click()');
+    await cdp.waitFor('location.hash === "#/answer"');
+
+    // The browser button is the one a thumb reaches for: it must not go back into the question.
+    await cdp.eval('history.back()');
+    await cdp.waitFor('document.body.dataset.screen === "pool"', { label: 'browser back to the board' });
+    check('the browser back button lands on the board, not the question',
+      await cdp.eval('location.hash') === '#/pool');
+
+    // Leaving a finished card pops its entry instead of stacking a second board.
+    await cdp.eval('document.querySelector(".tile").click()');
+    await cdp.waitFor('location.hash === "#/question"');
+    await cdp.eval('window.__smoke.button("Antwort zeigen").click()');
+    await cdp.waitFor('location.hash === "#/answer"');
+    await cdp.eval('window.__smoke.button("Weiter").click()');
+    await cdp.waitFor('location.hash === "#/pool"', { label: 'next returns to the board' });
+    await cdp.eval('history.back()');
+    await sleep(400);
+    check('a finished round never leads back into its card',
+      await cdp.eval('!["#/question", "#/answer"].includes(location.hash)'));
+
+    // The in-app back button on the answer behaves like the browser's.
+    await goto('#/pool');
+    await cdp.waitFor('document.querySelector(".tile")');
+    await cdp.eval('document.querySelector(".tile").click()');
+    await cdp.waitFor('location.hash === "#/question"');
+    await cdp.eval('window.__smoke.button("Antwort zeigen").click()');
+    await cdp.waitFor('location.hash === "#/answer"');
+    await cdp.eval('document.querySelector(".btn--back").click()');
+    await cdp.waitFor('location.hash === "#/pool"', { label: 'in-app back to the board' });
+    check('the back button on a card goes to the board',
+      await cdp.eval('document.body.dataset.screen') === 'pool');
+
     // --- 11. target sizes across every screen
     section('Touch targets');
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });

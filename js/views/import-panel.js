@@ -2,7 +2,7 @@
 // the same validator in store.js. Failures are named precisely and existing data stays
 // untouched. The editor no longer carries an import panel; this is its own screen.
 import { strings } from '../strings.js';
-import { el, actionButton, toast, savePools, state, num } from '../app.js';
+import { el, actionButton, toast, savePools, state, num, navigate } from '../app.js';
 import { parseImport, importErrorMessage, newId, format } from '../store.js';
 
 const MAX_FILE = 4 * 1024 * 1024;
@@ -125,5 +125,5 @@ function importText(text, error, after) {
   savePools();
   toast(pools.length === 1 ? strings.importOkOne : format(strings.importOkMany, { n: num(pools.length) }), 'ok');
   if (after) after();
-  location.hash = '#/editor';
+  navigate('#/editor');
 }

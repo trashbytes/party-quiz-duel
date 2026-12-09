@@ -1,7 +1,7 @@
 // #/question and #/answer — one full-stage card. A question is used up when its answer is
 // revealed, so backing out of an open question leaves it for the next round.
 import { strings } from '../strings.js';
-import { el, actionButton, navigate, saveGame, state, findTopic, num } from '../app.js';
+import { el, actionButton, back, navigate, saveGame, state, findTopic, num } from '../app.js';
 import { playOrder, format as storeFormat } from '../store.js';
 
 export function renderCard(showAnswer) {
@@ -37,11 +37,12 @@ export function renderCard(showAnswer) {
   const primary = showAnswer
     ? actionButton(strings.next, {
       className: 'btn--primary btn--action',
-      onClick: () => navigate('#/pool'),
+      onClick: () => back('#/pool'),
     })
     : actionButton(strings.showAnswer, {
       className: 'btn--primary btn--action',
-      onClick: () => { state.game.questionId = question.id; saveGame(); navigate('#/answer'); },
+      // The answer is the same card, revealed: it replaces the question instead of stacking.
+      onClick: () => { state.game.questionId = question.id; saveGame(); navigate('#/answer', { replace: true }); },
     });
   primary.dataset.primary = 'true';
 
@@ -102,6 +103,6 @@ function resolveCurrent(showAnswer) {
 
 function backButton() {
   const button = actionButton(strings.back, { className: 'btn--primary btn--lg', 'data-primary': 'true' });
-  button.addEventListener('click', () => navigate('#/pool'));
+  button.addEventListener('click', () => back('#/pool'));
   return button;
 }

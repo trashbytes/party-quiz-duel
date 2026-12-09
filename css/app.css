@@ -516,7 +516,7 @@ h2 {
   align-items: center;
   gap: 10px;
   min-width: 0;
-  padding-right: 32px;
+  padding-top: 26px;
 }
 
 .pool__name {
@@ -748,7 +748,9 @@ h2 {
 }
 
 .tile__name {
-  padding-right: 32px;
+  /* The menu button owns the top-right corner; the name starts below it instead of
+     squeezing past it. */
+  padding-top: 28px;
   font-size: var(--type-tile);
   font-weight: 600;
   line-height: 1.14;

@@ -96,9 +96,9 @@ function askDeletePool(row, pool) {
         state.game.topicId = null;
         state.game.questionId = null;
       }
-      location.hash = '#/editor';
+      navigate('#/editor');
     },
-    onCancel: () => { location.hash = '#/editor'; },
+    onCancel: () => { navigate('#/editor'); },
   });
 }
 

@@ -79,7 +79,7 @@ the file's order.
 
 ```bash
 node --check js/app.js          # and every other module
-node scripts/smoke.mjs          # 121 assertions, headless Chromium over CDP
+node scripts/smoke.mjs          # 124 assertions, headless Chromium over CDP
 ```
 
 `scripts/smoke.mjs` starts its own static server, finds Chromium under `~/.cache/ms-playwright`,
@@ -158,6 +158,16 @@ Two traps this suite was extended for, keep both:
 - **Sheets are bottom sheets on a phone.** Below 640 px a sheet rises from the bottom edge
   (full width, safe-area padding) instead of under the bar; the context menus are only usable
   with a thumb if the actions sit where the thumb already is.
+- **Back means one screen up, never sideways into something already done.** `navigate()` uses
+  `pushState` with the depth in the entry's state, `back()` pops that entry, and a card is one
+  step: the answer *replaces* the question and leaving pops it, so neither the app's back
+  button nor the browser's can land on a question that was just played. Do not go back to
+  counting pushes in a variable — Chrome fires `popstate` for plain hash changes too, which
+  silently broke the count.
+- **The menu button owns the card's top-right corner.** The title starts below it instead of
+  being narrowed by it: a card whose name loses width to an icon reads as cramped, and the
+  name is the thing being scanned. The button is 44 × 44 px even though the icon inside is
+  small, and it is a sibling of the card button, never a child of it.
 - **Question progress is reset from the card it belongs to, never from the bar.** A `⋯` in a
   topic tile's corner reopens that topic's last question or all of them; a pool card carries
   the reset for the whole pool (`openResetMenu` in `js/app.js`). A finished tile keeps its

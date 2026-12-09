@@ -4,7 +4,7 @@
 import { strings } from '../strings.js';
 import { icon } from '../icons.js';
 import {
-  el, actionButton, iconButton, inlineConfirm, savePools, saveGame, state, num, plural,
+  el, actionButton, iconButton, inlineConfirm, savePools, saveGame, state, num, plural, navigate,
 } from '../app.js';
 import { newId, countPool, format } from '../store.js';
 import { enableReorder, indexOfItem } from './reorder.js';
@@ -102,7 +102,7 @@ function topicRow(pool, topic) {
     ]),
   ]);
   open.addEventListener('click', () => {
-    location.hash = `#/editor/pool/${pool.id}/topic/${topic.id}`;
+    navigate(`#/editor/pool/${pool.id}/topic/${topic.id}`);
   });
 
   row.append(
@@ -125,7 +125,7 @@ function addTopic(pool) {
   pool.topics.push(topic);
   savePools();
   // A fresh topic is empty: open it, that is where the questions are added.
-  location.hash = `#/editor/pool/${pool.id}/topic/${topic.id}`;
+  navigate(`#/editor/pool/${pool.id}/topic/${topic.id}`);
 }
 
 function askDeleteTopic(row, pool, topic) {
@@ -414,7 +414,7 @@ function missingScreen(backTo) {
       el('p', { class: 'lead', text: strings.poolMissing }),
       actionButton(strings.editorBack, {
         className: 'btn--primary btn--lg', 'data-primary': 'true',
-        onClick: () => { location.hash = backTo; },
+        onClick: () => navigate(backTo),
       }),
     ]),
   };

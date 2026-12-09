@@ -18,7 +18,7 @@ export function renderBoard() {
         actionButton(strings.homeTitle, {
           className: 'btn--primary btn--lg',
           'data-primary': 'true',
-          onClick: () => { location.hash = '#/home'; },
+          onClick: () => navigate('#/home'),
         }),
       ]),
     };
@@ -133,6 +133,6 @@ function tickRow(used, total) {
 
 function navButton(label, hash, className = 'btn--ghost') {
   const button = el('button', { type: 'button', class: `btn ${className} btn--lg`, 'data-primary': 'true' }, label);
-  button.addEventListener('click', () => { location.hash = hash; });
+  button.addEventListener('click', () => navigate(hash));
   return button;
 }

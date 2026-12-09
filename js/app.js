@@ -258,20 +258,64 @@ function trapFocus(container, event) {
 
 // ---------- router ----------
 
-export function navigate(hash) {
-  const target = hash.startsWith('#') ? hash : `#${hash}`;
-  if (location.hash === target) route();
-  else location.hash = target;
+/**
+ * Every entry this app pushes carries its depth. The browser's own history is the back stack:
+ * counting entries in a variable went wrong because Chrome also fires `popstate` for plain
+ * hash changes, so "back" kept thinking it was at the root and replaced the screen instead of
+ * popping — and a back press then landed on the question that was just played.
+ */
+function depthOf() {
+  const { state } = history;
+  return state && Number.isInteger(state.depth) ? state.depth : 0;
 }
 
-export function back() {
+// Bumped by every navigation, so a late fallback from `back()` can tell that the user has
+// moved on and stays out of the way.
+let navToken = 0;
+
+export function navigate(hash, { replace = false } = {}) {
+  const target = hash.startsWith('#') ? hash : `#${hash}`;
+  const depth = depthOf();
+  navToken += 1;
+  if (replace) history.replaceState({ depth }, '', target);
+  else history.pushState({ depth: depth + 1 }, '', target);
+  route();
+}
+
+/** The screen one level up from where we are: the only thing back ever means. */
+function parentHash() {
   const { name } = state.route;
-  if (name === 'question' || name === 'answer') navigate('#/pool');
-  else if (name === 'pool') navigate('#/home');
-  else if (name === 'topicEditor') navigate(`#/editor/pool/${state.route.poolId}`);
-  else if (name === 'poolEditor') navigate('#/editor');
-  else if (name === 'editor') navigate('#/home');
-  else if (name === 'notFound') navigate('#/home');
+  if (name === 'question' || name === 'answer') return '#/pool';
+  if (name === 'pool') return '#/home';
+  if (name === 'topicEditor') return `#/editor/pool/${state.route.poolId}`;
+  if (name === 'poolEditor') return '#/editor';
+  return '#/home';
+}
+
+/**
+ * Up one screen, never sideways into an old one: our own entry is popped when there is one,
+ * so history stays one level deep and the browser button lands on the board, not on the
+ * question that was just answered.
+ */
+export function back(fallback) {
+  const target = fallback || parentHash();
+  if (depthOf() > 0) {
+    const token = navToken;
+    history.back();
+    // Chrome ignores a programmatic back that never followed a real tap. Land on the parent
+    // anyway, so the button can never leave the screen it was pressed on — but only if the
+    // user has not navigated on in the meantime.
+    window.setTimeout(() => {
+      if (token !== navToken) return;
+      if (location.hash === target) return;
+      history.replaceState({ depth: 0 }, '', target);
+      route();
+    }, 150);
+    return;
+  }
+  navToken += 1;
+  history.replaceState({ depth: 0 }, '', target);
+  route();
 }
 
 function parseRoute(hash) {
@@ -299,6 +343,8 @@ const header = document.getElementById('screen-header');
 const footer = document.getElementById('scorebar');
 
 /** Screen descriptor returned by every view: { title, backTo?, actions?, body, layout? } */
+let lastRouted = null;
+
 function route() {
   closeSheet();
   const routeInfo = parseRoute(location.hash);
@@ -317,6 +363,7 @@ function route() {
   }
   if (!descriptor) return;
   paint(descriptor);
+  lastRouted = location.hash;
   document.title = descriptor.title ? `${descriptor.title} · ${strings.appName}` : strings.appName;
 }
 
@@ -343,7 +390,7 @@ function paint(descriptor) {
     head.append(iconButton('back', strings.back, {
       className: 'btn--ghost btn--back',
       showLabel: true,
-      onClick: () => { location.hash = descriptor.backTo; },
+      onClick: () => back(descriptor.backTo),
     }));
   }
   const titleWrap = el('div', { class: 'bar__titles' }, [
@@ -692,8 +739,12 @@ export function start() {
     state.storageOk = store.storageAvailable();
     document.addEventListener('keydown', onKeydown);
     window.addEventListener('hashchange', route);
+    // A back press changes the entry without a hash change event of its own.
+    window.addEventListener('popstate', () => {
+      if (location.hash !== lastRouted) route();
+    });
     if (!location.hash || location.hash === '#' || location.hash === '#/') {
-      history.replaceState(null, '', '#/home');
+      history.replaceState({ depth: 0 }, '', '#/home');
     }
     if (!state.storageOk) showStorageNotice();
     route();
