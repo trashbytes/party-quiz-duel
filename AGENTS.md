@@ -150,6 +150,13 @@ Two traps this suite was extended for, keep both:
 - **Sheets are bottom sheets on a phone.** Below 640 px a sheet rises from the bottom edge
   (full width, safe-area padding) instead of under the bar; the context menus are only usable
   with a thumb if the actions sit where the thumb already is.
+- **Question progress is reset on the play screens, never in an editor.** A `⋯` in the bar
+  of the board resets every topic of the pool; on the question and answer card it offers the
+  topic's last question or all of them (`openResetMenu` in `js/app.js`). Editing is for
+  writing questions, a round is where a question has to go back into the pool.
+- **Sheets are bottom sheets on a phone.** Below 640 px a sheet rises from the bottom edge
+  (full width, safe-area padding) instead of under the bar; the context menus are only usable
+  with a thumb if the actions sit where the thumb already is.
 - **Question progress is reset from a context menu, not from the teams sheet.** The `⋯`
   button on a pool row resets every topic of that pool; on a topic row it resets the topic or
   only its last asked question (`resetPoolQuestions` / `resetTopicQuestions` in `js/app.js`).

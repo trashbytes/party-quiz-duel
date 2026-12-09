@@ -2,8 +2,7 @@
 // refers to it. The app ships no question material, so there is nothing to copy either.
 import { strings } from '../strings.js';
 import {
-  el, actionButton, iconButton, inlineConfirm, navigate, openSheet, closeSheet, savePools, state,
-  num, plural, toast, resetPoolQuestions,
+  el, actionButton, iconButton, inlineConfirm, navigate, savePools, state, num, plural, toast,
 } from '../app.js';
 import { countPool, newId, envelope, format } from '../store.js';
 
@@ -60,9 +59,6 @@ function poolRow(pool) {
 
   // No rename here: the pool's name is edited in the pool editor, together with its topics.
   row.append(main, el('div', { class: 'row__tools' }, [
-    iconButton('more', `${pool.name} — ${strings.resetAllQuestions}`, {
-      className: 'btn--ghost', onClick: () => openPoolMenu(pool),
-    }),
     iconButton('download', `${pool.name} — ${strings.exportAction}`, { className: 'btn--ghost', onClick: () => exportPool(pool) }),
     iconButton('trash', `${pool.name} — ${strings.delete}`, { className: 'btn--ghost btn--danger-ghost', onClick: () => askDeletePool(row, pool) }),
   ]));
@@ -74,21 +70,6 @@ function createPool() {
   state.pools.unshift(pool);
   savePools();
   navigate(`#/editor/pool/${pool.id}`);
-}
-
-/** The pool's own actions, in its row: today only resetting the question progress. */
-function openPoolMenu(pool) {
-  const body = el('div', { class: 'menu' });
-  body.append(actionButton(strings.resetAllQuestions, {
-    className: 'btn--ghost btn--row',
-    iconName: 'reset',
-    onClick: () => {
-      closeSheet();
-      resetPoolQuestions(pool);
-    },
-  }));
-  body.append(el('p', { class: 'menu__note', text: strings.resetNotePool }));
-  openSheet({ title: pool.name, content: body });
 }
 
 /** A pool name that is not taken yet, so two "Neuer Pool" never collide. */

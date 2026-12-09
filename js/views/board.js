@@ -1,6 +1,8 @@
 // #/pool — the topic board. One tile per topic, disabled once it is exhausted.
 import { strings } from '../strings.js';
-import { el, actionButton, navigate, saveGame, toast, state, findPool, plural } from '../app.js';
+import {
+  el, actionButton, iconButton, navigate, saveGame, toast, state, findPool, plural, openResetMenu,
+} from '../app.js';
 import { countPool } from '../store.js';
 
 export function renderBoard() {
@@ -55,6 +57,10 @@ export function renderBoard() {
     backTo: '#/home',
     layout: 'page',
     body,
+    // Reopening the pool's questions is a move made during the round, not while editing.
+    actions: [iconButton('more', strings.more, {
+      className: 'btn--ghost', onClick: () => openResetMenu({ pool }),
+    })],
   };
 }
 

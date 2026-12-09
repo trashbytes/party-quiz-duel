@@ -525,6 +525,33 @@ export function resetTopicQuestions(topic, { last = false } = {}) {
   return true;
 }
 
+/**
+ * The reset lives with the running game, not in the editor: while a round is on, the host is
+ * the one who needs to put a question back — from the board or from the card in front of them.
+ */
+export function openResetMenu({ pool, topic }) {
+  const body = el('div', { class: 'menu' });
+  const act = (label, onClick) => {
+    body.append(actionButton(label, {
+      className: 'btn--ghost btn--row',
+      iconName: 'reset',
+      onClick: () => {
+        closeSheet();
+        onClick();
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      },
+    }));
+  };
+  if (topic) {
+    act(strings.resetLastQuestion, () => resetTopicQuestions(topic, { last: true }));
+    act(strings.resetAllQuestions, () => resetTopicQuestions(topic));
+  } else {
+    act(strings.resetAllQuestions, () => resetPoolQuestions(pool));
+  }
+  body.append(el('p', { class: 'menu__note', text: topic ? strings.resetNoteTopic : strings.resetNotePool }));
+  openSheet({ title: (topic || pool).name, content: body });
+}
+
 export function resetPoolQuestions(pool) {
   for (const topic of pool.topics) {
     delete state.game.used[topic.id];
