@@ -4,7 +4,8 @@
 import { strings } from '../strings.js';
 import { icon } from '../icons.js';
 import {
-  el, actionButton, iconButton, inlineConfirm, savePools, saveGame, state, num, plural,
+  el, actionButton, iconButton, inlineConfirm, openSheet, closeSheet, savePools, saveGame,
+  state, num, plural, resetTopicQuestions,
 } from '../app.js';
 import { newId, countPool, format } from '../store.js';
 import { enableReorder, indexOfItem } from './reorder.js';
@@ -108,12 +109,31 @@ function topicRow(pool, topic) {
   row.append(
     dragHandle(`${topic.name} — ${strings.moveHandle}`),
     open,
+    iconButton('more', `${topic.name} — ${strings.resetAllQuestions}`, {
+      className: 'btn--ghost', onClick: () => openTopicMenu(pool, topic),
+    }),
     iconButton('trash', `${topic.name} — ${strings.deleteTopic}`, {
       className: 'btn--ghost btn--danger-ghost',
       onClick: () => askDeleteTopic(row, pool, topic),
     }),
   );
   return row;
+}
+
+/** Resetting a topic's progress: all of it, or only the question just asked. */
+function openTopicMenu(pool, topic) {
+  const body = el('div', { class: 'menu' });
+  const act = (label, iconName, onClick) => {
+    body.append(actionButton(label, {
+      className: 'btn--ghost btn--row',
+      iconName,
+      onClick: () => { closeSheet(); onClick(); repaint(pool.id); },
+    }));
+  };
+  act(strings.resetLastQuestion, 'reset', () => resetTopicQuestions(topic, { last: true }));
+  act(strings.resetAllQuestions, 'reset', () => resetTopicQuestions(topic));
+  body.append(el('p', { class: 'menu__note', text: strings.resetNoteTopic }));
+  openSheet({ title: topic.name, content: body });
 }
 
 function addTopic(pool) {

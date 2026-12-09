@@ -406,14 +406,13 @@ function scoreHalf(team) {
     dataset: { team: team.id },
   });
 
-  const nameButton = el('button', {
-    type: 'button',
+  // The name is a label. Renaming lives in the Teams sheet, so a resting thumb on the
+  // scoreboard cannot turn the standing into an input field.
+  const nameLabel = el('span', {
     class: 'team__name',
-    title: strings.editTeamNames,
-    'aria-label': `${strings.teamNameLabel}: ${team.name}${leading ? ` — ${strings.leadingTeam}` : ''} — ${strings.editTeamNames}`,
+    'aria-label': `${strings.teamNameLabel}: ${team.name}${leading ? ` — ${strings.leadingTeam}` : ''}`,
   }, team.name);
-  if (leading) nameButton.append(crownNode());
-  nameButton.addEventListener('click', () => startRenameTeam(team.id, nameButton));
+  if (leading) nameLabel.append(crownNode());
 
   const value = el('span', {
     class: 'team__score',
@@ -440,7 +439,7 @@ function scoreHalf(team) {
   // Name on the first line, score and steppers on the second. Two lines hold up at six
   // teams as well as at two, and the buttons stay beside the number they change.
   const read = el('div', { class: 'team__read' }, [
-    el('div', { class: 'team__id' }, [nameButton]),
+    el('div', { class: 'team__id' }, [nameLabel]),
     el('div', { class: 'team__pair' }, [scoreButton, steppers]),
   ]);
   half.append(read);
@@ -495,48 +494,37 @@ function changeScore(teamId, delta) {
   refreshLeaders();
 }
 
-export function startRenameTeam(teamId, nameNode) {
-  if (nameNode.dataset.editing === '1') return;
-  const team = findTeam(teamId);
-  if (!team) return;
-  const old = team.name;
-  const input = el('input', {
-    type: 'text',
-    class: 'team__name-input',
-    value: old,
-    maxlength: '40',
-    'aria-label': `${strings.teamNameLabel}: ${old}`,
-    enterkeyhint: 'done',
-    autocomplete: 'off',
-  });
-  nameNode.dataset.editing = '1';
-  nameNode.replaceWith(input);
-  input.focus();
-  input.select();
-  let done = false;
-  const commit = (keep) => {
-    if (done) return;
-    done = true;
-    const next = input.value.trim();
-    if (keep && next) team.name = next;
-    saveGame();
-    renderScoreBar();
-  };
-  input.addEventListener('input', () => { done = false; });
-  input.addEventListener('blur', () => commit(true));
-  input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      event.stopPropagation();
-      commit(true);
-    } else if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      done = false;
-      input.value = old;
-      commit(false);
+// ---------- resetting the questions of a pool or a topic ----------
+
+export function resetTopicQuestions(topic, { last = false } = {}) {
+  if (last) {
+    const used = state.game.used[topic.id] || 0;
+    if (used <= 0) {
+      toast(strings.resetLastNone);
+      return false;
     }
-  });
+    state.game.used[topic.id] = used - 1;
+    if (state.game.topicId === topic.id) state.game.questionId = null;
+    saveGame();
+    toast(strings.resetLastDone);
+    return true;
+  }
+  delete state.game.used[topic.id];
+  delete state.game.orders[topic.id];
+  if (state.game.topicId === topic.id) state.game.questionId = null;
+  saveGame();
+  toast(strings.resetTopicDone);
+  return true;
+}
+
+export function resetPoolQuestions(pool) {
+  for (const topic of pool.topics) {
+    delete state.game.used[topic.id];
+    delete state.game.orders[topic.id];
+  }
+  if (pool.topics.some((topic) => topic.id === state.game.topicId)) state.game.questionId = null;
+  saveGame();
+  toast(strings.resetPoolDone);
 }
 
 // ---------- teams ----------
@@ -572,29 +560,7 @@ function removeTeam(teamId) {
 
 function openMenu() {
   const body = el('div', { class: 'menu' });
-  const item = (label, iconName, fn, className = '') => {
-    const button = actionButton(label, { className: `btn--ghost btn--row ${className}`.trim(), iconName, onClick: fn });
-    body.append(button);
-    return button;
-  };
 
-  item(strings.resetScores, 'min', () => {
-    for (const team of state.game.teams) team.score = 0;
-    saveGame();
-    closeSheet();
-    renderScoreBar();
-    toast(strings.scoresReset);
-  });
-  item(strings.resetGame, 'check', () => {
-    state.game.used = {};
-    state.game.orders = {};
-    saveGame();
-    closeSheet();
-    route();
-    toast(strings.gameReset);
-  });
-
-  body.append(el('h3', { class: 'menu__head', text: strings.teamsHead }));
   const list = el('div', { class: 'menu__teams' });
   state.game.teams.forEach((team, index) => list.append(menuTeamRow(team, index)));
   body.append(list);

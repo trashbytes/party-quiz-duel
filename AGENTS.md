@@ -79,7 +79,7 @@ the file's order.
 
 ```bash
 node --check js/app.js          # and every other module
-node scripts/smoke.mjs          # 109 assertions, headless Chromium over CDP
+node scripts/smoke.mjs          # 115 assertions, headless Chromium over CDP
 ```
 
 `scripts/smoke.mjs` starts its own static server, finds Chromium under `~/.cache/ms-playwright`,
@@ -140,8 +140,12 @@ Two traps this suite was extended for, keep both:
   fixed 76 px (64 px phone, 52 px landscape); never size it from its content.
 - **The dock is a grid of `--teams` columns plus one gap over the line colour.** Five and six
   teams shrink the figures and tighten the padding; the steppers never go below 56 px, so a
-  column stacks score and steppers when it is narrow (320 px, landscape phone). The name
-  button hugs its text: a full-width invisible target turned a resting thumb into a rename.
+  column stacks score and steppers when it is narrow (320 px, landscape phone). The team name
+  is a label, never a control: renaming lives in the `Teams` sheet, because a tappable name
+  turned a resting thumb into an input field mid-game.
+- **Question progress is reset from a context menu, not from the teams sheet.** The `⋯`
+  button on a pool row resets every topic of that pool; on a topic row it resets the topic or
+  only its last asked question (`resetPoolQuestions` / `resetTopicQuestions` in `js/app.js`).
   The crown is refreshed by `refreshLeaders()` on the same tap that changes a score — it must
   never wait for the next route change to appear.
 - The touch-target check originally ran only at 1280 px, so a 28 px team-name target at 390 px

@@ -658,7 +658,7 @@ async function main() {
     check('the editor no longer carries an import panel',
       await cdp.eval('document.querySelectorAll("#import-paste, .import").length') === 0);
     check('the pool list has no duplicate action',
-      await cdp.eval('!window.__smoke.button("Duplizieren") && document.querySelector(".row__tools").querySelectorAll("button").length === 2'));
+      await cdp.eval('!window.__smoke.button("Duplizieren") && document.querySelector(".row__tools").querySelectorAll("button").length === 3'));
     check('the add button sits under the pool list',
       await cdp.eval('Boolean(document.querySelector(".rows + .editor__bar"))'));
     await goto('#/import');
@@ -910,6 +910,58 @@ async function main() {
     await cdp.eval(`localStorage.setItem('partyquizduel.pools', JSON.stringify([{ id: 'e1', name: 'Layout', topics: [{ id: 'e1t1', name: 'Thema', questions: [{ id: 'e1t1q1', question: 'F?', answer: 'A' }] }] }]))`);
     await reload();
 
+    // --- 10c. resetting progress lives in a context menu on the pool and the topic
+    section('Reset questions');
+    await cdp.eval(`localStorage.setItem('partyquizduel.pools', JSON.stringify([{ id: 'z1', name: 'Reset', topics: [{ id: 'z1t', name: 'Thema', questions: [
+      { id: 'z1q1', question: 'Eins?', answer: 'A' },
+      { id: 'z1q2', question: 'Zwei?', answer: 'B' },
+      { id: 'z1q3', question: 'Drei?', answer: 'C' }] }] }]))`);
+    await reload();
+    await cdp.eval(`localStorage.setItem('partyquizduel.game', JSON.stringify({ poolId: 'z1', topicId: 'z1t', questionId: null, used: { z1t: 2 }, orders: {}, teams: [{ id: 'team1', name: 'A', score: 0 }, { id: 'team2', name: 'B', score: 0 }] }))`);
+    await reload();
+
+    await goto('#/editor');
+    await cdp.waitFor(`document.querySelector('.row[data-pool-id="z1"]')`);
+    await cdp.eval(`(() => {
+      const row = document.querySelector('.row[data-pool-id="z1"]');
+      [...row.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') || '').includes('Alle Fragen')).click();
+    })()`);
+    await cdp.waitFor('document.querySelector(".sheet")');
+    check('the pool menu offers resetting all its questions',
+      await cdp.eval('Boolean(window.__smoke.button("Alle Fragen zurücksetzen"))'));
+    await cdp.eval('window.__smoke.button("Alle Fragen zurücksetzen").click()');
+    await sleep(200);
+    check('resetting a pool clears the progress of its topics',
+      await cdp.eval('Object.keys(window.__partyquizduel.game.used).length') === 0);
+
+    // The topic menu can drop just the question that was asked last.
+    await cdp.eval(`(() => { const g = window.__partyquizduel.game; g.used = { z1t: 2 }; localStorage.setItem('partyquizduel.game', JSON.stringify(g)); })()`);
+    await reload();
+    await goto('#/editor/pool/z1');
+    await cdp.waitFor('document.querySelector(".topic-row")');
+    await cdp.eval(`(() => {
+      const row = document.querySelector('.topic-row');
+      [...row.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') || '').includes('Alle Fragen')).click();
+    })()`);
+    await cdp.waitFor('document.querySelector(".sheet")');
+    await cdp.eval('window.__smoke.button("Letzte Frage zurücksetzen").click()');
+    await sleep(200);
+    check('the topic resets only its last question',
+      await cdp.eval('window.__partyquizduel.game.used.z1t') === 1);
+    await cdp.eval(`(() => { const g = window.__partyquizduel.game; g.used = { z1t: 0 }; localStorage.setItem('partyquizduel.game', JSON.stringify(g)); })()`);
+    await reload();
+    await goto('#/editor/pool/z1');
+    await cdp.waitFor('document.querySelector(".topic-row")');
+    await cdp.eval(`(() => {
+      const row = document.querySelector('.topic-row');
+      [...row.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') || '').includes('Alle Fragen')).click();
+    })()`);
+    await cdp.waitFor('document.querySelector(".sheet")');
+    await cdp.eval('window.__smoke.button("Letzte Frage zurücksetzen").click()');
+    await sleep(150);
+    check('resetting a last question that was never asked changes nothing',
+      await cdp.eval('(window.__partyquizduel.game.used.z1t || 0)') === 0);
+
     // --- 11. target sizes across every screen
     section('Touch targets');
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
@@ -993,7 +1045,7 @@ async function main() {
     await cdp.waitFor('location.hash === "#/pool" && document.querySelectorAll(".tile").length');
     await cdp.eval('document.querySelector("[data-menu]").click()');
     await cdp.waitFor('document.querySelector(".sheet")');
-    check('score bar menu opens a sheet', await cdp.eval('document.querySelector(".sheet").textContent.includes("Punkte zurücksetzen")'));
+    check('the teams sheet opens from the bar', await cdp.eval('document.querySelector(".sheet").textContent.includes("Team hinzufügen")'));
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await cdp.waitFor('!document.querySelector(".sheet")');
@@ -1014,15 +1066,24 @@ async function main() {
     await cdp.waitFor('document.querySelector(".card__answer")');
     check('Space triggers the primary action', await cdp.eval('location.hash') === '#/answer');
 
-    // Team name edit saves on Enter.
-    const teamNameField = await cdp.eval('(() => { document.querySelector(".team--team1 .team__name").click(); return Boolean(document.querySelector(".team__name-input")); })()');
-    if (teamNameField) {
-      await cdp.eval('window.__smoke.setValue(document.querySelector(".team__name-input"), "Die Roten"); document.querySelector(".team__name-input").dispatchEvent(new KeyboardEvent("keydown", {key:"Enter", bubbles:true}))');
-      await cdp.waitFor('document.querySelector(".team--team1 .team__name")');
-      check('team name edits inline and saves', await cdp.eval('window.__partyquizduel.game.teams[0].name') === 'Die Roten');
-    } else {
-      check('team name edits inline and saves', false, 'no inline field appeared');
-    }
+    // The dock name is a label; renaming happens in the teams sheet.
+    check('the team name in the dock is not a control',
+      await cdp.eval('document.querySelector(".team--team1 .team__name").tagName') === 'SPAN');
+    const renamed = await cdp.eval(`(() => {
+      document.querySelector('[data-menu]').click();
+      const field = document.querySelector('#name-team1');
+      if (!field) return false;
+      field.focus();
+      field.value = 'Die Roten';
+      field.dispatchEvent(new Event('change', { bubbles: true }));
+      return true;
+    })()`);
+    await sleep(200);
+    check('team names are edited in the teams sheet',
+      renamed === true && await cdp.eval('window.__partyquizduel.game.teams[0].name') === 'Die Roten');
+    check('the dock shows the renamed team',
+      await cdp.eval('document.querySelector(".team--team1 .team__name").textContent.trim()') === 'Die Roten');
+    await cdp.eval('document.querySelector(".sheet__close").click()');
 
     // No browser dialogs anywhere: the app never calls alert/confirm/prompt.
     const dialogCalls = await cdp.eval(`(() => {
