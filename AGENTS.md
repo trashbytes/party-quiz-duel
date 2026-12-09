@@ -77,7 +77,7 @@ the file's order.
 
 ```bash
 node --check js/app.js          # and every other module
-node scripts/smoke.mjs          # 102 assertions, headless Chromium over CDP
+node scripts/smoke.mjs          # 108 assertions, headless Chromium over CDP
 ```
 
 `scripts/smoke.mjs` starts its own static server, finds Chromium under `~/.cache/ms-playwright`,
@@ -97,7 +97,8 @@ Editor structure, do not regress it:
   `js/views/card.js` is the only place that writes `used`.
 - **Shuffle is a per-topic flag.** `topic.shuffle` rolls one order per game into
   `game.orders[topicId]` (`playOrder()` in `js/store.js`), so progress keeps pointing at the
-  right question. Resetting the game or toggling the switch rolls a new order.
+  right question. Resetting the game or toggling the switch rolls a new order, and a shuffled
+  topic renders without grips: the order on screen is only the template.
 - **Reordering is drag and drop on a handle, plus the arrow keys.** `js/views/reorder.js`
   drives it from pointer events, so mouse, pen and finger take the same path; the handle is a
   real button and ArrowUp/ArrowDown move the item for keyboard users. No HTML5 `draggable`.
@@ -107,6 +108,10 @@ Editor structure, do not regress it:
 - **Focus after a repaint uses `setTimeout`, never `requestAnimationFrame`.** A new question
   focuses its text field through `afterPaint()`; with rAF that silently never happened in a
   background tab. The suite neutralises rAF and requires the field to be focused anyway.
+- **Adding happens under the list it adds to.** "Neuer Pool", "Thema hinzufügen" and
+  "Frage hinzufügen" sit directly below their list, where the new row appears.
+- **The pool list has no rename and no duplicate action.** It carries open, export and
+  delete; renaming belongs to the pool editor.
 - **Import lives on `#/import` only.** Anything that imports goes through the import screen.
 
 Two traps this suite was extended for, keep both:

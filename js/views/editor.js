@@ -4,21 +4,10 @@ import { strings } from '../strings.js';
 import {
   el, actionButton, iconButton, inlineConfirm, navigate, savePools, state, num, plural, toast,
 } from '../app.js';
-import { countPool, newId, clonePool, envelope, format } from '../store.js';
+import { countPool, newId, envelope, format } from '../store.js';
 
 export function renderEditor() {
   const body = el('div', { class: 'editor' });
-
-  body.append(el('div', { class: 'editor__bar' }, [
-    actionButton(strings.newPool, { className: 'btn--primary', iconName: 'plusBox', onClick: createPool }),
-    state.pools.length > 0
-      ? actionButton(strings.exportAll, {
-        className: 'btn--ghost',
-        iconName: 'download',
-        onClick: exportAll,
-      })
-      : null,
-  ]));
 
   body.append(el('h2', { class: 'section-head', text: strings.editorPools }));
   const list = el('div', { class: 'rows' });
@@ -30,6 +19,18 @@ export function renderEditor() {
   }
   for (const pool of state.pools) list.append(poolRow(pool));
   body.append(list);
+
+  // The action sits under the list, where the pool it creates will appear.
+  body.append(el('div', { class: 'editor__bar' }, [
+    actionButton(strings.newPool, { className: 'btn--primary', iconName: 'plusBox', onClick: createPool }),
+    state.pools.length > 0
+      ? actionButton(strings.exportAll, {
+        className: 'btn--ghost',
+        iconName: 'download',
+        onClick: exportAll,
+      })
+      : null,
+  ]));
 
   return {
     title: strings.editorTitle,
@@ -58,7 +59,6 @@ function poolRow(pool) {
 
   // No rename here: the pool's name is edited in the pool editor, together with its topics.
   row.append(main, el('div', { class: 'row__tools' }, [
-    iconButton('copy', `${pool.name} — ${strings.duplicateAction}`, { className: 'btn--ghost', onClick: () => duplicatePool(pool) }),
     iconButton('download', `${pool.name} — ${strings.exportAction}`, { className: 'btn--ghost', onClick: () => exportPool(pool) }),
     iconButton('trash', `${pool.name} — ${strings.delete}`, { className: 'btn--ghost btn--danger-ghost', onClick: () => askDeletePool(row, pool) }),
   ]));
@@ -72,22 +72,13 @@ function createPool() {
   navigate(`#/editor/pool/${pool.id}`);
 }
 
-function duplicatePool(pool) {
-  const copy = clonePool(pool);
-  copy.name = uniquePoolName(pool.name, true);
-  const index = state.pools.findIndex((p) => p.id === pool.id);
-  state.pools.splice(index + 1, 0, copy);
-  savePools();
-  navigate('#/editor');
-}
-
-export function uniquePoolName(base, withCopy = false) {
-  const stem = withCopy ? `${base}${strings.copySuffix}` : base;
+/** A pool name that is not taken yet, so two "Neuer Pool" never collide. */
+export function uniquePoolName(base) {
   const taken = new Set(state.pools.map((p) => p.name));
-  if (!taken.has(stem)) return stem;
+  if (!taken.has(base)) return base;
   let n = 2;
-  while (taken.has(`${stem} ${n}`)) n += 1;
-  return `${stem} ${n}`;
+  while (taken.has(`${base} ${n}`)) n += 1;
+  return `${base} ${n}`;
 }
 
 function askDeletePool(row, pool) {

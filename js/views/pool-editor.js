@@ -47,13 +47,6 @@ export function renderPoolEditor(poolId) {
     onSave: (next) => { pool.name = next; savePools(); repaint(pool.id); },
   }));
 
-  body.append(el('div', { class: 'editor__bar' }, [
-    actionButton(strings.newTopic, {
-      className: 'btn--primary', iconName: 'plusBox',
-      onClick: () => addTopic(pool),
-    }),
-  ]));
-
   if (pool.topics.length === 0) {
     body.append(el('div', { class: 'empty empty--editor' }, [
       el('p', { class: 'empty__text', text: strings.emptyPool }),
@@ -76,6 +69,14 @@ export function renderPoolEditor(poolId) {
     });
     body.append(list);
   }
+
+  // The action sits under the list, where the topic it creates will appear.
+  body.append(el('div', { class: 'editor__bar' }, [
+    actionButton(strings.newTopic, {
+      className: 'btn--primary', iconName: 'plusBox',
+      onClick: () => addTopic(pool),
+    }),
+  ]));
 
   return {
     title: pool.name,
@@ -169,6 +170,8 @@ export function renderTopicEditor(poolId, topicId) {
     delete state.game.orders[topic.id];
     savePools();
     saveGame();
+    // Repaint now: with shuffle on, the grips have to disappear with the same tap.
+    repaint(pool.id, '#topic-shuffle');
   });
   body.append(el('div', { class: 'setting' }, [
     el('label', { class: 'switch', for: 'topic-shuffle' }, [
@@ -179,13 +182,6 @@ export function renderTopicEditor(poolId, topicId) {
     el('p', { class: 'setting__hint', text: strings.shuffleHint }),
   ]));
 
-  body.append(el('div', { class: 'editor__bar' }, [
-    actionButton(strings.newQuestion, {
-      className: 'btn--primary', iconName: 'plusBox',
-      onClick: () => addQuestion(pool, topic),
-    }),
-  ]));
-
   if (topic.questions.length === 0) {
     body.append(el('div', { class: 'empty empty--editor' }, [
       el('p', { class: 'empty__text', text: strings.emptyTopicQuestions }),
@@ -193,7 +189,9 @@ export function renderTopicEditor(poolId, topicId) {
   } else {
     const list = el('div', { class: 'questions' });
     topic.questions.forEach((question, index) => list.append(questionRow(pool, topic, question, index)));
-    enableReorder(list, '.qrow', {
+    // With a shuffled topic the order on screen is only the template: there is nothing to
+    // drag, so the grips stay out of the way.
+    if (!topic.shuffle) enableReorder(list, '.qrow', {
       onDrop: (item) => {
         moveTo(topic.questions, item.dataset.questionId, indexOfItem(list, item, '.qrow'));
         renumber(list);
@@ -209,6 +207,20 @@ export function renderTopicEditor(poolId, topicId) {
     body.append(list);
   }
 
+  body.append(el('div', { class: 'editor__bar' }, [
+    actionButton(strings.newQuestion, {
+      className: 'btn--primary', iconName: 'plusBox',
+      onClick: () => addQuestion(pool, topic),
+    }),
+  ]));
+
+  afterPaint(() => {
+    for (const field of document.querySelectorAll('.qrow .field')) {
+      field.style.height = 'auto';
+      field.style.height = `${field.scrollHeight + 2}px`;
+    }
+  });
+
   return {
     title: topic.name,
     subtitle: pool.name,
@@ -219,7 +231,10 @@ export function renderTopicEditor(poolId, topicId) {
 }
 
 function questionRow(pool, topic, question, index) {
-  const row = el('div', { class: 'qrow', dataset: { questionId: question.id } });
+  const row = el('div', {
+    class: `qrow${topic.shuffle ? ' qrow--static' : ''}`,
+    dataset: { questionId: question.id },
+  });
   const n = num(index + 1);
 
   const qField = el('textarea', {
@@ -239,8 +254,13 @@ function questionRow(pool, topic, question, index) {
     question.answer = aField.value;
     savePools();
   };
-  qField.addEventListener('input', commit);
-  aField.addEventListener('input', commit);
+  const grow = (field) => {
+    field.style.height = 'auto';
+    field.style.height = `${field.scrollHeight + 2}px`;
+  };
+  for (const field of [qField, aField]) {
+    field.addEventListener('input', () => { commit(); grow(field); });
+  }
   for (const field of [qField, aField]) {
     field.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); field.blur(); }
@@ -248,20 +268,23 @@ function questionRow(pool, topic, question, index) {
   }
 
   const fields = el('div', { class: 'qrow__fields' }, [
-    el('label', { class: 'qrow__label' }, [el('span', { class: 'qrow__tag', text: n }), qField]),
+    el('label', { class: 'qrow__label' }, [
+      el('span', { class: 'qrow__tag', text: `${strings.questionLabel} ${n}` }),
+      qField,
+    ]),
     el('label', { class: 'qrow__label qrow__label--answer' }, [
-      el('span', { class: 'qrow__tag qrow__tag--answer', text: 'A' }), aField,
+      el('span', { class: 'qrow__tag qrow__tag--answer', text: strings.answerLabelShort }),
+      aField,
     ]),
   ]);
 
-  row.append(
-    dragHandle(`${strings.questionLabel} ${n} — ${strings.moveHandle}`),
-    fields,
-    iconButton('trash', `${strings.questionLabel} ${n} — ${strings.deleteQuestion}`, {
-      className: 'btn--ghost btn--danger-ghost',
-      onClick: () => askDeleteQuestion(row, pool, topic, question),
-    }),
-  );
+  const trash = iconButton('trash', `${strings.questionLabel} ${n} — ${strings.deleteQuestion}`, {
+    className: 'btn--ghost btn--danger-ghost',
+    onClick: () => askDeleteQuestion(row, pool, topic, question),
+  });
+
+  if (topic.shuffle) row.append(fields, trash);
+  else row.append(dragHandle(`${strings.questionLabel} ${n} — ${strings.moveHandle}`), fields, trash);
   return row;
 }
 

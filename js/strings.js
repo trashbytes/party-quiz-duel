@@ -90,11 +90,8 @@ export const strings = {
   questionPlaceholder: 'Frage',
   answerPlaceholder: 'Antwort',
   renameAction: 'Umbenennen',
-  duplicateAction: 'Duplizieren',
   exportAction: 'Exportieren',
   copyAction: 'Kopieren',
-  copySuffix: ' (Kopie)',
-  copiedPool: 'Kopie „{name}“ angelegt.',
   exportAll: 'Alle exportieren',
   importTitle: 'Importieren',
   importIntro: 'Lade eine JSON-Datei oder füge den Inhalt ein. Vorhandene eigene Pools bleiben unverändert.',
@@ -123,7 +120,7 @@ export const strings = {
   emptyTopicQuestions: 'Noch keine Frage — füge die erste hinzu.',
   shuffle: 'Zufällige Reihenfolge',
   shuffleShort: 'Zufällig',
-  shuffleHint: 'Die Fragen kommen in gemischter Reihenfolge.',
+  shuffleHint: 'Mischt die Fragen bei jedem Spiel neu.',
   moveHandle: 'Verschieben',
 
   // Validation

@@ -130,18 +130,6 @@ export function reassignIds(pool) {
   };
 }
 
-export function clonePool(pool, suffix = '') {
-  const copy = {
-    ...pool,
-    name: suffix ? `${pool.name}${suffix}` : pool.name,
-    topics: pool.topics.map((topic) => ({
-      ...topic,
-      questions: topic.questions.map((q) => ({ ...q })),
-    })),
-  };
-  return reassignIds(copy);
-}
-
 /**
  * The order a topic is played in. Authored order unless the topic asks for a shuffle, which
  * is rolled once per game so progress keeps pointing at the right question.

@@ -541,6 +541,8 @@ async function main() {
     const newPoolId = await cdp.eval('location.hash.split("/").pop()');
     check('editor creates a pool and opens its topics', Boolean(newPoolId), newPoolId);
     check('the pool screen lists topics only', await cdp.eval('document.querySelectorAll(".qrow").length') === 0);
+    check('the add button sits under the topic list',
+      await cdp.eval('Boolean(document.querySelector(".topics + .editor__bar") || document.querySelector(".empty--editor + .editor__bar"))'));
 
     // Renaming has its own field and its own Save/Cancel.
     await cdp.eval('window.__smoke.button("Umbenennen").click()');
@@ -597,6 +599,14 @@ async function main() {
     await cdp.eval('document.querySelector("#topic-shuffle").click()');
     await cdp.waitFor(`window.__partyquizduel.pools.find(p => p.id === ${JSON.stringify(newPoolId)}).topics[0].shuffle === true`, { label: 'shuffle stored' });
     check('the shuffle switch is stored per topic', await cdp.eval('document.querySelector("#topic-shuffle").checked') === true);
+    check('a shuffled topic hides the question grips',
+      await cdp.eval('document.querySelectorAll(".qrow .drag").length') === 0);
+    await cdp.eval('document.querySelector("#topic-shuffle").click()');
+    await cdp.waitFor('document.querySelectorAll(".qrow .drag").length === 1', { label: 'grips back' });
+    check('turning shuffle off brings the grips back',
+      await cdp.eval('document.querySelectorAll(".qrow .drag").length') === 1);
+    check('the add button sits under the question list',
+      await cdp.eval('Boolean(document.querySelector(".questions + .editor__bar"))'));
 
     // Export through the real download flow.
     await goto('#/editor');
@@ -634,6 +644,10 @@ async function main() {
     await cdp.waitFor('location.hash === "#/editor" && document.querySelector(".editor__bar")');
     check('the editor no longer carries an import panel',
       await cdp.eval('document.querySelectorAll("#import-paste, .import").length') === 0);
+    check('the pool list has no duplicate action',
+      await cdp.eval('!window.__smoke.button("Duplizieren") && document.querySelector(".row__tools").querySelectorAll("button").length === 2'));
+    check('the add button sits under the pool list',
+      await cdp.eval('Boolean(document.querySelector(".rows + .editor__bar"))'));
     await goto('#/import');
     await cdp.waitFor('document.querySelector("#import-paste")');
     check('the exported file exists', Boolean(download && download.text));
