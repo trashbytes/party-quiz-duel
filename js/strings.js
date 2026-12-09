@@ -57,6 +57,7 @@ export const strings = {
   removeTeamConfirm: 'Team „{name}“ entfernen? Die Punkte gehen verloren.',
   teamLimit: 'Mehr als {n} Teams gleichzeitig gehen nicht.',
   teamMin: 'Mindestens {n} Teams bleiben stehen.',
+  more: 'Mehr',
   resetAllQuestions: 'Alle Fragen zurücksetzen',
   resetLastQuestion: 'Letzte Frage zurücksetzen',
   resetPoolDone: 'Alle Fragen dieses Pools sind wieder offen.',

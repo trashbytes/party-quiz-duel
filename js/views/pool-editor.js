@@ -249,6 +249,12 @@ export function renderTopicEditor(poolId, topicId) {
     backTo: `#/editor/pool/${pool.id}`,
     layout: 'page',
     body,
+    // The question editor is where a reset is wanted: the bar menu carries it.
+    menu: {
+      iconName: 'more',
+      label: strings.more,
+      onClick: () => openTopicMenu(pool, topic),
+    },
   };
 }
 

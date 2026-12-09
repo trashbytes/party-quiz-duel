@@ -153,6 +153,8 @@ Two traps this suite was extended for, keep both:
 - **Question progress is reset from a context menu, not from the teams sheet.** The `⋯`
   button on a pool row resets every topic of that pool; on a topic row it resets the topic or
   only its last asked question (`resetPoolQuestions` / `resetTopicQuestions` in `js/app.js`).
+  The question editor carries the same menu in its bar (`descriptor.menu` in `paint`), because
+  that is the screen a reset is reached from. There, `Mehr` replaces the `Teams` menu.
   The crown is refreshed by `refreshLeaders()` on the same tap that changes a score — it must
   never wait for the next route change to appear.
 - The touch-target check originally ran only at 1280 px, so a 28 px team-name target at 390 px

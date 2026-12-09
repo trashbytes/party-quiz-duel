@@ -960,6 +960,21 @@ async function main() {
     check('resetting a last question that was never asked changes nothing',
       await cdp.eval('(window.__partyquizduel.game.used.z1t || 0)') === 0);
 
+    // The question editor carries the same reset in its own bar menu, where it is looked for.
+    await cdp.eval('(() => { const g = window.__partyquizduel.game; g.used = { z1t: 3 }; localStorage.setItem("partyquizduel.game", JSON.stringify(g)); })()');
+    await reload();
+    await goto('#/editor/pool/z1/topic/z1t');
+    await cdp.waitFor('document.querySelector(".bar__menu")');
+    check('the question editor has its own menu', await cdp.eval('document.querySelector(".bar__menu").getAttribute("aria-label")') === 'Mehr');
+    await cdp.eval('document.querySelector(".bar__menu").click()');
+    await cdp.waitFor('document.querySelector(".sheet")');
+    check('the question editor menu resets the topic',
+      await cdp.eval('Boolean(window.__smoke.button("Alle Fragen zurücksetzen")) && Boolean(window.__smoke.button("Letzte Frage zurücksetzen"))'));
+    await cdp.eval('window.__smoke.button("Letzte Frage zurücksetzen").click()');
+    await sleep(200);
+    check('and it drops the last question of that topic',
+      await cdp.eval('window.__partyquizduel.game.used.z1t') === 2);
+
     // --- 11. target sizes across every screen
     section('Touch targets');
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });

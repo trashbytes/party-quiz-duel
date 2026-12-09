@@ -354,8 +354,10 @@ function paint(descriptor) {
   const actions = el('div', { class: 'bar__actions' });
   for (const action of descriptor.actions || []) actions.append(action);
   // The menu lives in the bar, not in the score dock: the dock carries the standing only.
-  actions.append(iconButton('menu', strings.scoreMenu, {
-    className: 'btn--ghost bar__menu', dataset: { menu: 'true' }, onClick: openMenu,
+  // A screen may bring its own menu: while editing, that is the topic in front of you.
+  const menu = descriptor.menu || { iconName: 'menu', label: strings.scoreMenu, onClick: openMenu };
+  actions.append(iconButton(menu.iconName || 'menu', menu.label, {
+    className: 'btn--ghost bar__menu', dataset: { menu: 'true' }, onClick: menu.onClick,
   }));
   head.append(actions);
   header.append(head);
