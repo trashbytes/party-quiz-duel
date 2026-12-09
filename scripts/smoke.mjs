@@ -299,6 +299,17 @@ async function main() {
     check('page loads without failed request', failedRequests.length === 0, failedRequests.join('\n         '));
     check('app mounted at #/home', await cdp.eval('location.hash') === '#/home');
 
+    // GitHub Pages caches for ten minutes; the worker fetches with no-store so a deploy is
+    // visible at once. Without it the app silently ran yesterday's files.
+    await cdp.waitFor('navigator.serviceWorker && navigator.serviceWorker.controller !== null', { label: 'service worker in control' });
+    check('a service worker controls the page',
+      await cdp.eval('navigator.serviceWorker.controller.scriptURL.endsWith("/sw.js")'));
+    await cdp.send('Page.reload');
+    await cdp.waitFor('window.__partyquizduel && document.body.dataset.screen === "home"', { label: 'controlled reload' });
+    await cdp.eval(HELPERS);
+    check('the worker serves the page itself',
+      await cdp.eval('performance.getEntriesByType("navigation")[0].workerStart > 0'));
+
     // --- 2. the app ships no question material
     section('Home');
     const shipped = await cdp.eval('({ state: window.__partyquizduel.pools.length, cards: document.querySelectorAll(".pool").length })');

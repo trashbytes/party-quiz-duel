@@ -33,6 +33,18 @@
     <div class="sheet-root" id="sheet-root"></div>
     <div class="toast-root" id="toast-root" aria-live="polite" aria-atomic="true"></div>
   </div>
+  <script>
+    // GitHub Pages serves everything with max-age=600, so a deploy used to stay invisible for
+    // ten minutes. The worker in sw.js fetches with no-store; asking for it on every load, with
+    // updateViaCache 'none', keeps the app on whatever is deployed right now.
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+          .then((registration) => registration.update())
+          .catch(() => {});
+      });
+    }
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

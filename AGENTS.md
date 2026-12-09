@@ -79,7 +79,7 @@ the file's order.
 
 ```bash
 node --check js/app.js          # and every other module
-node scripts/smoke.mjs          # 115 assertions, headless Chromium over CDP
+node scripts/smoke.mjs          # 121 assertions, headless Chromium over CDP
 ```
 
 `scripts/smoke.mjs` starts its own static server, finds Chromium under `~/.cache/ms-playwright`,
@@ -139,6 +139,12 @@ Two traps this suite was extended for, keep both:
   border, so an incomplete last row simply ends. Do not reintroduce a measured clip, a
   `--cols`/`--clip-r` pair, a `fitBoard`/`attachBoards` pass or a ResizeObserver for the
   board: nothing about the board is measured any more, and the suite asserts exactly that.
+- **Nothing is served from the HTTP cache.** GitHub Pages answers every file with
+  `cache-control: max-age=600`, so a deploy used to be invisible for ten minutes and the app
+  ran yesterday's code. `sw.js` sits in front of the app and fetches with `no-store` on every
+  request; `index.html` registers it with `updateViaCache: 'none'` and calls `update()` on
+  load. Its own cache is only a fallback for a dead network. Never reintroduce a cache-first
+  or stale-while-revalidate strategy: the point is that the screen matches the deploy.
 - **The bar keeps one height on every screen.** A title with a subtitle and a title without
   one used to give the bar two heights, so it jumped on each navigation. `.bar__inner` is a
   fixed 76 px (64 px phone, 52 px landscape); never size it from its content.
