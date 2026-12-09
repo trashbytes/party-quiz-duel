@@ -1,9 +1,7 @@
 // #/question and #/answer — one full-stage card. A question is used up when its answer is
 // revealed, so backing out of an open question leaves it for the next round.
 import { strings } from '../strings.js';
-import {
-  el, actionButton, iconButton, navigate, saveGame, state, findTopic, num, openResetMenu,
-} from '../app.js';
+import { el, actionButton, navigate, saveGame, state, findTopic, num } from '../app.js';
 import { playOrder, format as storeFormat } from '../store.js';
 
 export function renderCard(showAnswer) {
@@ -62,10 +60,6 @@ export function renderCard(showAnswer) {
     backTo: '#/pool',
     layout: 'card',
     body: card,
-    // The topic in front of you: put its last question back, or all of them.
-    actions: [iconButton('more', strings.more, {
-      className: 'btn--ghost', onClick: () => openResetMenu({ pool, topic }),
-    })],
   };
 }
 

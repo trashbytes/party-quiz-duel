@@ -919,7 +919,7 @@ async function main() {
     await cdp.eval(`localStorage.setItem('partyquizduel.pools', JSON.stringify([{ id: 'e1', name: 'Layout', topics: [{ id: 'e1t1', name: 'Thema', questions: [{ id: 'e1t1q1', question: 'F?', answer: 'A' }] }] }]))`);
     await reload();
 
-    // --- 10c. resetting progress lives on the play screens, where a round is run
+    // --- 10c. resetting progress sits on the cards, not in the bar
     section('Reset questions');
     await cdp.eval(`localStorage.setItem('partyquizduel.pools', JSON.stringify([{ id: 'z1', name: 'Reset', topics: [{ id: 'z1t', name: 'Thema', questions: [
       { id: 'z1q1', question: 'Eins?', answer: 'A' },
@@ -928,33 +928,39 @@ async function main() {
     await cdp.eval(`localStorage.setItem('partyquizduel.game', JSON.stringify({ poolId: 'z1', topicId: 'z1t', questionId: null, used: { z1t: 2 }, orders: {}, teams: [{ id: 'team1', name: 'A', score: 0 }, { id: 'team2', name: 'B', score: 0 }] }))`);
     await reload();
 
-    const moreButton = (label) => `[...document.querySelectorAll('.bar__actions button')].find((b) => b.getAttribute('aria-label') === '${label}')`;
+    const headerMenu = (label) => `[...document.querySelectorAll('.bar__actions button')].find((b) => b.getAttribute('aria-label') === '${label}')`;
 
     await goto('#/pool');
-    await cdp.waitFor('document.querySelector(".tile")');
-    check('the board carries a menu of its own', await cdp.eval(`Boolean(${moreButton('Mehr')})`));
-    await cdp.eval(`${moreButton('Mehr')}.click()`);
+    await cdp.waitFor('document.querySelector(".tile__more")');
+    check('the header carries no reset', await cdp.eval(`Boolean(${headerMenu('Mehr')})`) === false);
+    await cdp.eval('document.querySelector(".tile__more").click()');
     await cdp.waitFor('document.querySelector(".sheet")');
-    check('the board menu resets the questions of the pool',
-      await cdp.eval('Boolean(window.__smoke.button("Alle Fragen zurücksetzen"))'));
-    await cdp.eval('window.__smoke.button("Alle Fragen zurücksetzen").click()');
-    await sleep(200);
-    check('resetting on the board clears the progress of its topics',
-      await cdp.eval('Object.keys(window.__partyquizduel.game.used).length') === 0);
-
-    // The card in front of you: the topic's last question, or all of them.
-    await cdp.eval('(() => { const g = window.__partyquizduel.game; g.used = { z1t: 2 }; localStorage.setItem("partyquizduel.game", JSON.stringify(g)); })()');
-    await reload();
-    await goto('#/question');
-    await cdp.waitFor('document.querySelector(".card")');
-    await cdp.eval(`${moreButton('Mehr')}.click()`);
-    await cdp.waitFor('document.querySelector(".sheet")');
-    check('the card menu offers both resets',
+    check('a topic card offers both resets',
       await cdp.eval('Boolean(window.__smoke.button("Letzte Frage zurücksetzen")) && Boolean(window.__smoke.button("Alle Fragen zurücksetzen"))'));
     await cdp.eval('window.__smoke.button("Letzte Frage zurücksetzen").click()');
     await sleep(200);
-    check('the card resets only the last question of its topic',
+    check('the topic card resets only its last question',
       await cdp.eval('window.__partyquizduel.game.used.z1t') === 1);
+
+    // An exhausted topic is exactly where reopening is wanted, so its menu stays live.
+    await cdp.eval('(() => { const g = window.__partyquizduel.game; g.used = { z1t: 3 }; localStorage.setItem("partyquizduel.game", JSON.stringify(g)); })()');
+    await reload();
+    await goto('#/pool');
+    await cdp.waitFor('document.querySelector(".tile--done .tile__more, .tile__more")');
+    check('a finished topic keeps its menu usable',
+      await cdp.eval('document.querySelector(".tile__more").disabled') === false);
+
+    // The pool card on #/home carries the pool-wide reset.
+    await goto('#/home');
+    await cdp.waitFor('document.querySelector(".pool__more")');
+    await cdp.eval('document.querySelector(".pool__more").click()');
+    await cdp.waitFor('document.querySelector(".sheet")');
+    check('the pool card offers resetting the whole pool',
+      await cdp.eval('Boolean(window.__smoke.button("Alle Fragen zurücksetzen"))'));
+    await cdp.eval('window.__smoke.button("Alle Fragen zurücksetzen").click()');
+    await sleep(200);
+    check('resetting from the pool card clears its progress',
+      await cdp.eval('Object.keys(window.__partyquizduel.game.used).length') === 0);
 
     // The editors carry no reset any more: they are not where a round is run.
     await goto('#/editor');
@@ -965,10 +971,6 @@ async function main() {
     await cdp.waitFor('document.querySelector(".topic-row")');
     check('no reset on the topic row',
       await cdp.eval(`[...document.querySelectorAll('.topic-row button')].filter((b) => (b.getAttribute('aria-label') || '').includes('Mehr')).length`) === 0);
-    await goto('#/editor/pool/z1/topic/z1t');
-    await cdp.waitFor('document.querySelector(".bar__actions")');
-    check('the question editor keeps the teams menu',
-      await cdp.eval(`Boolean(${moreButton('Mehr')})`) === false);
 
     // --- 11. target sizes across every screen
     section('Touch targets');

@@ -3,7 +3,9 @@
 // examples/ and reach the app through #/import.
 import { strings } from '../strings.js';
 import { icon } from '../icons.js';
-import { el, plural, num, navigate, saveGame, saveUi, state, findPool } from '../app.js';
+import {
+  el, plural, num, navigate, saveGame, saveUi, state, findPool, iconButton, openResetMenu,
+} from '../app.js';
 import { countPool } from '../store.js';
 
 export function renderHome() {
@@ -72,7 +74,16 @@ function poolCard(pool) {
   if (current) button.classList.add('pool--current');
 
   button.addEventListener('click', () => choosePool(pool.id));
-  return button;
+
+  // Reopening every question of this pool: the card carries the menu, not the bar.
+  const wrap = el('div', { class: 'pool-wrap' }, [
+    button,
+    iconButton('more', `${pool.name} — ${strings.more}`, {
+      className: 'btn--ghost pool__more',
+      onClick: () => openResetMenu({ pool }),
+    }),
+  ]);
+  return wrap;
 }
 
 export function choosePool(poolId) {

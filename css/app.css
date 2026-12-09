@@ -516,6 +516,7 @@ h2 {
   align-items: center;
   gap: 10px;
   min-width: 0;
+  padding-right: 32px;
 }
 
 .pool__name {
@@ -543,7 +544,8 @@ h2 {
 
 .pool__progress {
   grid-column: 2;
-  grid-row: 1;
+  /* Row two: the top-right corner belongs to the card's menu button. */
+  grid-row: 2;
   justify-self: end;
   align-self: center;
   color: var(--muted);
@@ -687,6 +689,36 @@ h2 {
   gap: 10px;
 }
 
+/* A card and its menu are one unit: the menu floats in the card's corner, the card itself
+   stays the tap target. Nesting a button in the card button is not an option. */
+.pool-wrap,
+.tile-wrap {
+  position: relative;
+  display: grid;
+  min-width: 0;
+}
+
+.pool-wrap > *,
+.tile-wrap > * {
+  grid-area: 1 / 1;
+}
+
+.pool__more,
+.tile__more {
+  justify-self: end;
+  align-self: start;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  margin: 2px 2px 0 0;
+  color: var(--muted);
+}
+
+.pool__more:hover,
+.tile__more:hover {
+  color: var(--ink);
+}
+
 .tile {
   position: relative;
   display: flex;
@@ -716,6 +748,7 @@ h2 {
 }
 
 .tile__name {
+  padding-right: 32px;
   font-size: var(--type-tile);
   font-weight: 600;
   line-height: 1.14;

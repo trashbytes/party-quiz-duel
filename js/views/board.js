@@ -57,18 +57,15 @@ export function renderBoard() {
     backTo: '#/home',
     layout: 'page',
     body,
-    // Reopening the pool's questions is a move made during the round, not while editing.
-    actions: [iconButton('more', strings.more, {
-      className: 'btn--ghost', onClick: () => openResetMenu({ pool }),
-    })],
   };
 }
 
 function topicTile(pool, topic, { used, total, exhausted, disabled }) {
+  // The reset sits on the card itself: the header carries the teams menu, nothing else.
+  const wrap = el('div', { class: 'tile-wrap', role: 'listitem', dataset: { topicId: topic.id } });
   const tile = el('button', {
     type: 'button',
     class: `tile${exhausted ? ' tile--done' : ''}${total === 0 ? ' tile--empty' : ''}`,
-    role: 'listitem',
     'data-topic-id': topic.id,
     'aria-label': disabled
       ? `${topic.name}, ${exhausted ? strings.exhausted : strings.noQuestions}`
@@ -98,7 +95,12 @@ function topicTile(pool, topic, { used, total, exhausted, disabled }) {
   if (!disabled) {
     tile.addEventListener('click', () => openTopic(topic.id));
   }
-  return tile;
+  wrap.append(tile, iconButton('more', `${topic.name} — ${strings.more}`, {
+    className: 'btn--ghost tile__more',
+    // A finished topic is exactly where reopening is wanted, so this never disables.
+    onClick: () => openResetMenu({ pool, topic }),
+  }));
+  return wrap;
 }
 
 function openTopic(topicId) {
