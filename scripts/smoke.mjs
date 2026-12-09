@@ -393,7 +393,7 @@ async function main() {
         return { disabled: tile.disabled, label: tile.textContent, used: tile.querySelector('.tile__used').textContent, total: tile.querySelector('.tile__total').textContent };
       })()`);
       check('exhausting a 5-question topic disables the tile', state.disabled === true, JSON.stringify(state));
-      check('exhausted tile is labelled "Aufgebraucht" and shows 5 / 5', state.label.includes('Aufgebraucht') && state.used === '5' && state.total === '5', JSON.stringify(state));
+      check('exhausted tile is labelled "Durchgespielt" and shows 5 / 5', state.label.includes('Durchgespielt') && state.used === '5' && state.total === '5', JSON.stringify(state));
     }
 
     // --- 7. score
@@ -515,22 +515,42 @@ async function main() {
     await cdp.eval('window.__smoke.button("Neuer Pool").click()');
     await cdp.waitFor('location.hash.startsWith("#/editor/pool/")');
     const newPoolId = await cdp.eval('location.hash.split("/").pop()');
-    check('editor creates a pool and opens it', Boolean(newPoolId), newPoolId);
+    check('editor creates a pool and opens its topics', Boolean(newPoolId), newPoolId);
+    check('the pool screen lists topics only', await cdp.eval('document.querySelectorAll(".qrow").length') === 0);
 
-    await cdp.eval('window.__smoke.q("#pool-name").value = "Probelauf"; window.__smoke.q("#pool-name").dispatchEvent(new Event("change", {bubbles:true}))');
-    await cdp.waitFor('location.hash.startsWith("#/editor/pool/") && document.querySelector(".bar__title").textContent === "Probelauf"', { label: 'pool renamed' });
+    // Renaming has its own field and its own Save/Cancel.
+    await cdp.eval('window.__smoke.button("Umbenennen").click()');
+    await cdp.waitFor('document.querySelector(".namebar__field")');
+    check('renaming offers an explicit save and cancel',
+      await cdp.eval('Boolean(window.__smoke.button("Speichern")) && Boolean(window.__smoke.button("Abbrechen"))'));
+    await cdp.eval('window.__smoke.setValue(document.querySelector(".namebar__field"), "Verworfen")');
+    await cdp.eval('window.__smoke.button("Abbrechen").click()');
+    await sleep(120);
+    check('cancelling a rename keeps the old name',
+      await cdp.eval(`window.__partyquizduel.pools.find(p => p.id === ${JSON.stringify(newPoolId)}).name`) !== 'Verworfen');
 
-    await cdp.eval('window.__smoke.button("Neues Thema").click()');
-    await cdp.waitFor('document.querySelector(".topic")');
-    // A fresh topic already opens its name field by itself; only click if it is closed.
-    if (await cdp.eval('!document.querySelector(".topic__edit input")')) {
-      await cdp.eval('window.__smoke.all(".topic__tools button").find(b => (b.getAttribute("aria-label")||"").includes("Umbenennen")).click()');
-    }
-    await cdp.waitFor('document.querySelector(".topic__edit input")');
-    await cdp.eval('window.__smoke.setValue(document.querySelector(".topic__edit input"), "Hauptthema"); document.querySelector(".topic__edit input").dispatchEvent(new KeyboardEvent("keydown", {key:"Enter", bubbles:true}))');
-    await cdp.waitFor('document.querySelector(".topic__name") && document.querySelector(".topic__name").textContent === "Hauptthema"', { label: 'topic renamed' });
+    await cdp.eval('window.__smoke.button("Umbenennen").click()');
+    await cdp.waitFor('document.querySelector(".namebar__field")');
+    await cdp.eval('window.__smoke.setValue(document.querySelector(".namebar__field"), "Probelauf")');
+    await cdp.eval('window.__smoke.button("Speichern").click()');
+    await cdp.waitFor('document.querySelector(".bar__title").textContent === "Probelauf"', { label: 'pool renamed' });
 
-    await cdp.eval('window.__smoke.all(".topic__tools button").find(b => (b.getAttribute("aria-label")||"").includes("Neue Frage")).click()');
+    await cdp.eval('window.__smoke.button("Thema hinzufügen").click()');
+    await cdp.waitFor('document.querySelector(".topic-row")');
+    check('a new topic lands on the pool level, without question fields',
+      await cdp.eval('document.querySelectorAll(".qrow").length') === 0);
+    await cdp.eval('document.querySelector(".topic-row__main").click()');
+    await cdp.waitFor('location.hash.includes("/topic/")');
+    const newTopicId = await cdp.eval('location.hash.split("/").pop()');
+    check('opening a topic opens its own screen', Boolean(newTopicId), newTopicId);
+
+    await cdp.eval('window.__smoke.button("Umbenennen").click()');
+    await cdp.waitFor('document.querySelector(".namebar__field")');
+    await cdp.eval('window.__smoke.setValue(document.querySelector(".namebar__field"), "Hauptthema")');
+    await cdp.eval('window.__smoke.button("Speichern").click()');
+    await cdp.waitFor('document.querySelector(".bar__title").textContent === "Hauptthema"', { label: 'topic renamed' });
+
+    await cdp.eval('window.__smoke.button("Frage hinzufügen").click()');
     await cdp.waitFor('document.querySelector(".qrow .field--q")');
     await cdp.eval(`window.__smoke.setValue(document.querySelector(".qrow .field--q"), "Welche Farbe hat die Nacht?");
       window.__smoke.setValue(document.querySelector(".qrow .field--a"), "Schwarz\\nmit Sternen");
@@ -539,15 +559,20 @@ async function main() {
     const stored = await cdp.eval(`(() => {
       const pools = JSON.parse(localStorage.getItem('partyquizduel.pools'));
       const p = pools.find(p => p.id === ${JSON.stringify(newPoolId)});
-      return p ? { name: p.name, topics: p.topics.map(t => ({ name: t.name, questions: t.questions.map(q => ({ question: q.question, answer: q.answer })) })) } : null;
+      return p ? { name: p.name, topics: p.topics.map(t => ({ name: t.name, shuffle: t.shuffle, questions: t.questions.map(q => ({ question: q.question, answer: q.answer })) })) } : null;
     })()`);
     check('pool with topic and question is persisted',
       stored && stored.name === 'Probelauf' && stored.topics[0]?.name === 'Hauptthema'
         && stored.topics[0]?.questions[0]?.question === 'Welche Farbe hat die Nacht?'
         && stored.topics[0]?.questions[0]?.answer.includes('\n'),
       JSON.stringify(stored));
-    const liveCount = await cdp.eval('document.querySelector(".topic__meta").textContent');
-    check('topic shows a live count of its questions', liveCount.includes('1 Frage'), liveCount);
+    const liveCount = await cdp.eval('document.querySelector(".namebar__meta").textContent');
+    check('the topic header shows a live count of its questions', liveCount.includes('1 Frage'), liveCount);
+
+    // The shuffle switch belongs to the topic and survives a repaint.
+    await cdp.eval('document.querySelector("#topic-shuffle").click()');
+    await cdp.waitFor(`window.__partyquizduel.pools.find(p => p.id === ${JSON.stringify(newPoolId)}).topics[0].shuffle === true`, { label: 'shuffle stored' });
+    check('the shuffle switch is stored per topic', await cdp.eval('document.querySelector("#topic-shuffle").checked') === true);
 
     // Export through the real download flow.
     await goto('#/editor');
@@ -777,56 +802,58 @@ async function main() {
     const revived = await cdp.eval(GEOMETRY);
     check('a returning tab shows the same board', JSON.stringify(revived) === JSON.stringify(fresh), JSON.stringify(revived));
 
-    // --- 10b. the editor stays usable on a phone: the topic action row must not overflow
+    // --- 10b. the editor on a phone, and its focus scheduling
     section('Editor layout');
     await cdp.eval(`localStorage.setItem('partyquizduel.pools', JSON.stringify([{ id: 'e1', name: 'Layout', topics: [{ id: 'e1t1', name: 'Ein Thema mit langem Namen', questions: [{ id: 'e1t1q1', question: 'F', answer: 'A' }] }] }]))`);
     await reload();
     for (const [w, h] of [[390, 844], [320, 720], [1440, 900]]) {
       await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: w < 700 });
       await goto('#/editor/pool/e1');
-      await cdp.waitFor('document.querySelector(".topic__head")');
+      await cdp.waitFor('document.querySelector(".topic-row")');
       await sleep(250);
-      const head = await cdp.eval(`(() => {
-        const h = document.querySelector('.topic__head');
-        const tools = h.querySelector('.topic__tools');
-        const rows = new Set([...tools.querySelectorAll('.btn')].map((b) => Math.round(b.getBoundingClientRect().top)));
-        return { overflow: h.scrollWidth - h.clientWidth, rows: rows.size, docOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth };
+      const row = await cdp.eval(`(() => {
+        const r = document.querySelector('.topic-row');
+        return { overflow: r.scrollWidth - r.clientWidth, doc: document.documentElement.scrollWidth - document.documentElement.clientWidth, h: Math.round(r.getBoundingClientRect().height) };
       })()`);
-      check(`topic actions fit one line without overflow at ${w} px`, head.overflow === 0 && head.rows === 1 && head.docOverflow === 0, JSON.stringify(head));
+      check(`a topic row fits without overflow at ${w} px`, row.overflow === 0 && row.doc === 0 && row.h >= 56, JSON.stringify(row));
+      await goto('#/editor/pool/e1/topic/e1t1');
+      await cdp.waitFor('document.querySelector(".namebar")');
+      await sleep(200);
+      const head = await cdp.eval(`(() => ({ doc: document.documentElement.scrollWidth - document.documentElement.clientWidth, bar: document.querySelector('.namebar').scrollWidth - document.querySelector('.namebar').clientWidth }))()`);
+      check(`the topic header fits without overflow at ${w} px`, head.doc === 0 && head.bar === 0, JSON.stringify(head));
     }
 
-    // A new topic opens its name field by itself, in a background tab too (no rAF).
+    // The field of a fresh question is focused after the repaint, with rAF neutralised too.
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
-    await goto('#/editor/pool/e1');
-    await cdp.waitFor('document.querySelector(".topic")');
-    await cdp.eval('window.__smoke.button("Neues Thema").click()');
-    await cdp.waitFor('document.querySelectorAll(".topic").length === 2');
-    await sleep(300);
-    const autoFocus = await cdp.eval(`(() => {
-      const fields = document.querySelectorAll('.topic__edit input');
-      return { open: fields.length, focused: document.activeElement && document.activeElement.className };
-    })()`);
-    check('a new topic opens its name field automatically', autoFocus.open === 1 && autoFocus.focused.includes('field--inline'), JSON.stringify(autoFocus));
-    // This section deliberately wiped storage; later sections need a playable pool again.
-    await cdp.eval(`localStorage.setItem('partyquizduel.pools', JSON.stringify([{ id: 'e1', name: 'Layout', topics: [{ id: 'e1t1', name: 'Thema', questions: [{ id: 'e1t1q1', question: 'F?', answer: 'A' }] }] }]))`);
-    await reload();
-
-    // The headless page is always visible, so rAF fires here even though it never fires in a
-    // real background tab. Prove the scheduler survives that case: with rAF neutralised the
-    // field must still open.
-    await goto('#/editor/pool/e1');
-    await cdp.waitFor('document.querySelector(".topic")');
+    await goto('#/editor/pool/e1/topic/e1t1');
+    await cdp.waitFor('document.querySelector(".qrow")');
     const hiddenTab = await cdp.eval(`(async () => {
       const raf = window.requestAnimationFrame;
       window.requestAnimationFrame = (fn) => { window.__rafCalls = (window.__rafCalls || 0) + 1; return 0; };
-      window.__smoke.button("Neues Thema").click();
-      await new Promise((r) => setTimeout(r, 250));
-      const fields = document.querySelectorAll('.topic__edit input');
+      window.__smoke.button("Frage hinzufügen").click();
+      await new Promise((r) => setTimeout(r, 300));
+      const added = document.querySelectorAll('.qrow').length;
+      const focused = Boolean(document.activeElement && document.activeElement.classList.contains('field--q'));
       const rafUsed = window.__rafCalls || 0;
       window.requestAnimationFrame = raf;
-      return { open: fields.length, rafUsed };
+      return { added, focused, rafUsed };
     })()`);
-    check('the auto-focus does not depend on requestAnimationFrame', hiddenTab.open === 1, JSON.stringify(hiddenTab));
+    check('a new question focuses its field without requestAnimationFrame',
+      hiddenTab.added === 2 && hiddenTab.focused === true, JSON.stringify(hiddenTab));
+    // Reordering is drag and drop, but the handle is a real button: arrows move the item.
+    await cdp.eval(`localStorage.setItem('partyquizduel.pools', JSON.stringify([{ id: 'r1', name: 'Reihe', topics: [
+      { id: 'r1a', name: 'Erstes', questions: [] },
+      { id: 'r1b', name: 'Zweites', questions: [] },
+      { id: 'r1c', name: 'Drittes', questions: [] }] }]))`);
+    await reload();
+    await goto('#/editor/pool/r1');
+    await cdp.waitFor('document.querySelectorAll(".topic-row").length === 3');
+    await cdp.eval(`(() => { const h = document.querySelectorAll('.topic-row .drag')[2]; h.focus(); h.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })); })()`);
+    await sleep(350);
+    const order = await cdp.eval(`window.__partyquizduel.pools.find(p => p.id === 'r1').topics.map(t => t.name)`);
+    check('the arrow keys move a topic on its handle',
+      JSON.stringify(order) === JSON.stringify(['Erstes', 'Drittes', 'Zweites']), JSON.stringify(order));
+
     // Storage is clean from here on; the sections below seed their own pools.
     await cdp.eval('localStorage.clear()');
     await cdp.eval(`localStorage.setItem('partyquizduel.pools', JSON.stringify([{ id: 'e1', name: 'Layout', topics: [{ id: 'e1t1', name: 'Thema', questions: [{ id: 'e1t1q1', question: 'F?', answer: 'A' }] }] }]))`);
@@ -891,8 +918,7 @@ async function main() {
     // While the editor holds a question row, every button there must hold the floor too.
     await cdp.eval(`localStorage.setItem('partyquizduel.pools', JSON.stringify([{ id: 'x1', name: 'Groesse', topics: [{ id: 'x1t1', name: 'Thema', questions: [{ id: 'x1t1q1', question: 'F', answer: 'A' }] }] }]))`);
     await reload();
-    await goto('#/editor/pool/x1');
-    await cdp.waitFor('document.querySelector(".topic")');
+    await goto('#/editor/pool/x1/topic/x1t1');
     await cdp.waitFor('document.querySelector(".qrow")');
     const editorSmall = await cdp.eval(`(() => [...document.querySelectorAll('button')]
       .map(b => { const r = b.getBoundingClientRect(); return { label: (b.getAttribute('aria-label')||b.textContent).trim().slice(0,40), w: Math.round(r.width), h: Math.round(r.height) }; })

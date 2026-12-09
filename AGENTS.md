@@ -77,7 +77,7 @@ the file's order.
 
 ```bash
 node --check js/app.js          # and every other module
-node scripts/smoke.mjs          # 92 assertions, headless Chromium over CDP
+node scripts/smoke.mjs          # 101 assertions, headless Chromium over CDP
 ```
 
 `scripts/smoke.mjs` starts its own static server, finds Chromium under `~/.cache/ms-playwright`,
@@ -89,17 +89,25 @@ make it pass; fix the cause.
 
 Editor structure, do not regress it:
 
-- **Import lives on `#/import` only.** It used to sit inside the editor, and the home entry
-  pointed at `#/editor?import=1`, which the router never understood — the entry landed on a
-  placeholder. Anything that imports goes through the import screen.
-- **Topics are flat.** No accordion, no collapsed state, no chevron: every topic renders its
-  questions directly. A flat block needs no per-topic toggle and no `openTopics` set.
-- **The topic action row must fit one line at 320 px.** Five controls (two icons, two labels,
-  a separated delete) are tight; the row wraps and the two words shorten to `Name`/`+ Frage`
-  below 381 px via `data-short`. The suite asserts one line and zero overflow at 390/320/1440.
-- **Focus after a repaint uses `setTimeout`, never `requestAnimationFrame`.** A new topic
-  opens its name field by itself; with rAF that silently never happened in a background tab.
-  The suite neutralises rAF and requires the field to open anyway.
+- **Two levels, never one long page.** `#/editor/pool/<id>` lists that pool's topics;
+  `#/editor/pool/<id>/topic/<id>` edits one topic's questions. Everything about a topic's
+  questions is one level down, so a pool with thirty topics stays readable.
+- **A question is used up when its answer is shown, not when it is opened.** Backing out of
+  an open question must leave it for the next round; `resolveCurrent(showAnswer)` in
+  `js/views/card.js` is the only place that writes `used`.
+- **Shuffle is a per-topic flag.** `topic.shuffle` rolls one order per game into
+  `game.orders[topicId]` (`playOrder()` in `js/store.js`), so progress keeps pointing at the
+  right question. Resetting the game or toggling the switch rolls a new order.
+- **Reordering is drag and drop on a handle, plus the arrow keys.** `js/views/reorder.js`
+  drives it from pointer events, so mouse, pen and finger take the same path; the handle is a
+  real button and ArrowUp/ArrowDown move the item for keyboard users. No HTML5 `draggable`.
+- **Every inline edit has a visible way out.** Renaming opens a field with `Speichern` and
+  `Abbrechen` (`nameBar()`); a field that only committed on blur left the user without one.
+  There is no inline rename on the pool list — the name belongs to the pool editor.
+- **Focus after a repaint uses `setTimeout`, never `requestAnimationFrame`.** A new question
+  focuses its text field through `afterPaint()`; with rAF that silently never happened in a
+  background tab. The suite neutralises rAF and requires the field to be focused anyway.
+- **Import lives on `#/import` only.** Anything that imports goes through the import screen.
 
 Two traps this suite was extended for, keep both:
 

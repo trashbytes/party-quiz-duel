@@ -1,11 +1,11 @@
-// #/question and #/answer — one full-stage card. The question is marked as used the
-// moment it appears, so leaving and returning can never repeat it.
+// #/question and #/answer — one full-stage card. A question is used up when its answer is
+// revealed, so backing out of an open question leaves it for the next round.
 import { strings } from '../strings.js';
-import { el, actionButton, navigate, saveGame, state, findTopic, findQuestion, num } from '../app.js';
-import { newId, format as storeFormat } from '../store.js';
+import { el, actionButton, navigate, saveGame, state, findTopic, num } from '../app.js';
+import { playOrder, format as storeFormat } from '../store.js';
 
 export function renderCard(showAnswer) {
-  const found = state.game.poolId ? resolveCurrent() : null;
+  const found = state.game.poolId ? resolveCurrent(showAnswer) : null;
 
   if (!found) {
     return {
@@ -63,42 +63,41 @@ export function renderCard(showAnswer) {
   };
 }
 
-/** Finds the question this round is about and marks it used when it is first shown. */
-function resolveCurrent() {
-  const poolId = state.game.poolId;
-  const topicId = state.game.topicId;
-
-  // On the answer screen the running question must still exist; otherwise fall back
-  // to the first unused question of the topic.
-  if (state.route.name === 'answer' && state.game.questionId) {
-    const current = findQuestion(poolId, topicId, state.game.questionId);
-    if (current) {
-      const total = current.topic.questions.length;
-      // The count reached before this question: it is already included in `used`.
-      const used = Math.min(state.game.used[topicId] || 0, total);
-      const number = Math.max(used, 1);
-      return { ...current, number, total, used };
-    }
-  }
-
+/**
+ * Finds the question this round is about. A question is used up when its answer is shown,
+ * not when it is opened — backing out of a question leaves it for the next round.
+ */
+function resolveCurrent(showAnswer) {
+  const { poolId, topicId } = state.game;
   const found = findTopic(poolId, topicId);
   if (!found) return null;
   const { topic } = found;
-  if (topic.questions.length === 0) return null;
-  const used = Math.min(state.game.used[topicId] || 0, topic.questions.length);
-  if (used >= topic.questions.length) return null;
-  const question = topic.questions[used];
+  const total = topic.questions.length;
+  if (total === 0) return null;
 
-  // Mark as used on the question screen at the moment the card is shown.
-  if (state.route.name === 'question') {
-    state.game.used[topicId] = used + 1;
-    state.game.questionId = question.id;
-    saveGame();
-    // Persist the stored id if the question had none (defensive, generated data has ids).
-    if (!question.id) question.id = newId();
+  const order = playOrder(topic, state.game);
+  const used = Math.min(state.game.used[topicId] || 0, total);
+  const byId = new Map(topic.questions.map((q) => [q.id, q]));
+
+  let index;
+  if (showAnswer) {
+    index = state.game.questionId ? order.indexOf(state.game.questionId) : -1;
+    if (index < 0) index = Math.min(used, total - 1);
+  } else {
+    if (used >= total) return null;
+    index = used;
   }
 
-  return { pool: found.pool, topic, question, number: used + 1, total: topic.questions.length, used: used + 1 };
+  const question = byId.get(order[index]) || topic.questions[index] || topic.questions[0];
+  if (!question) return null;
+
+  if (showAnswer) {
+    if (index >= used) state.game.used[topicId] = index + 1;
+    if (state.game.questionId !== question.id) state.game.questionId = question.id;
+    saveGame();
+  }
+
+  return { pool: found.pool, topic, question, number: index + 1, total, used: index + 1 };
 }
 
 function backButton() {

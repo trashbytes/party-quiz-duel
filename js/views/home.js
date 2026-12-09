@@ -63,6 +63,11 @@ function poolCard(pool) {
   button.append(head, meta);
   // append(null) would print the word "null" into the card: add the progress only when it exists.
   if (progress) button.append(progress);
+  if (questions > 0) {
+    const fill = el('span', { class: 'pool__fill' });
+    fill.style.width = `${Math.round((used / questions) * 100)}%`;
+    button.append(el('span', { class: 'pool__bar', 'aria-hidden': 'true' }, [fill]));
+  }
   if (done) button.classList.add('pool--done');
   if (current) button.classList.add('pool--current');
 
@@ -77,6 +82,7 @@ export function choosePool(poolId) {
   state.game.poolId = poolId;
   if (changed) {
     state.game.used = {};
+    state.game.orders = {};
     state.game.topicId = null;
     state.game.questionId = null;
   }

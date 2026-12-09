@@ -98,6 +98,7 @@ export function normalizeTopic(raw) {
   return {
     id: text(raw.id, 80) || newId(),
     name,
+    shuffle: raw.shuffle === true,
     questions: list.map(normalizeQuestion).filter(Boolean),
   };
 }
@@ -141,6 +142,24 @@ export function clonePool(pool, suffix = '') {
   return reassignIds(copy);
 }
 
+/**
+ * The order a topic is played in. Authored order unless the topic asks for a shuffle, which
+ * is rolled once per game so progress keeps pointing at the right question.
+ */
+export function playOrder(topic, game) {
+  const ids = topic.questions.map((q) => q.id);
+  if (!topic.shuffle) return ids;
+  const stored = game.orders[topic.id];
+  if (Array.isArray(stored) && stored.length === ids.length) return stored;
+  const shuffled = [...ids];
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  game.orders[topic.id] = shuffled;
+  return shuffled;
+}
+
 export function countPool(pool) {
   const topics = pool.topics.length;
   const questions = pool.topics.reduce((sum, t) => sum + t.questions.length, 0);
@@ -182,6 +201,8 @@ export function defaultGame() {
     topicId: null,
     questionId: null,
     used: {},
+    // Play order per shuffled topic: created on first use, cleared with the game.
+    orders: {},
     teams: [newTeam(1), newTeam(2)],
   };
 }
@@ -195,6 +216,13 @@ export function normalizeGame(raw) {
   if (isObject(raw.used)) {
     for (const [topicId, value] of Object.entries(raw.used)) {
       if (typeof topicId === 'string' && count(value) > 0) game.used[topicId] = count(value);
+    }
+  }
+  if (isObject(raw.orders)) {
+    for (const [topicId, value] of Object.entries(raw.orders)) {
+      if (typeof topicId !== 'string' || !Array.isArray(value)) continue;
+      const ids = value.filter((id) => typeof id === 'string' && id.length <= 80).slice(0, 500);
+      if (ids.length) game.orders[topicId] = ids;
     }
   }
   if (Array.isArray(raw.teams)) {
@@ -267,6 +295,7 @@ export function envelope(pools) {
       custom: true,
       topics: p.topics.map((t) => ({
         name: t.name,
+        ...(t.shuffle ? { shuffle: true } : {}),
         questions: t.questions.map((q) => ({ question: q.question, answer: q.answer })),
       })),
     })),
@@ -346,7 +375,7 @@ function validateTopicNode(node, topicIndex, poolName) {
   if (!name) fail(format(strings.errTopicName, { n, pool: poolName }));
   if (!Array.isArray(node.questions)) fail(format(strings.errTopicQuestions, { topic: name, pool: poolName }));
   const questions = node.questions.map((q, qi) => validateQuestionNode(q, qi, name));
-  return { id: newId(), name, questions };
+  return { id: newId(), name, shuffle: node.shuffle === true, questions };
 }
 
 function validateQuestionNode(node, qIndex, topicName) {

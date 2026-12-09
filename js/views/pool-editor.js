@@ -1,80 +1,57 @@
-// #/editor/pool/<id> — one custom pool as a flat list: every topic with its questions
-// laid out underneath, nothing collapsed. Actions carry visible text; only reordering and
-// deleting stay as icons, because they repeat on every row. Built-in pools have no route
-// here, so they cannot be edited.
+// #/editor/pool/<id> and #/editor/pool/<id>/topic/<id> — two levels, never one long page:
+// the pool shows its topics, a topic shows its questions. Reordering is drag and drop on a
+// handle, or the arrow keys while the handle has focus.
 import { strings } from '../strings.js';
+import { icon } from '../icons.js';
 import {
-  el, actionButton, iconButton, inlineConfirm, savePools, state, num, plural,
+  el, actionButton, iconButton, inlineConfirm, savePools, saveGame, state, num, plural,
 } from '../app.js';
 import { newId, countPool, format } from '../store.js';
+import { enableReorder, indexOfItem } from './reorder.js';
 
 /**
  * Runs the callback once the DOM of the current paint exists.
  *
  * Deliberately a timeout and not requestAnimationFrame: inside a background tab rAF is
  * throttled to zero, so a focus call scheduled that way silently never ran — exactly the
- * case where a fresh topic appeared without its name field. The host drags the window or
- * opens a paused tab, both of which are background moments.
+ * case where a fresh topic or question appeared without its field focused.
  */
 function afterPaint(fn) {
   setTimeout(fn, 0);
 }
 
+/** Repaints the current screen and optionally puts the cursor back on a control. */
+function repaint(poolId, focusSelector = null) {
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+  if (focusSelector) {
+    afterPaint(() => {
+      const node = document.querySelector(focusSelector);
+      if (node) { node.focus(); if (node.select) node.select(); }
+    });
+  }
+}
+
+// ---------- pool: the list of topics ----------
+
 export function renderPoolEditor(poolId) {
   const pool = state.pools.find((p) => p.id === poolId) || null;
-
-  if (!pool) {
-    return {
-      title: strings.editorTitle,
-      backTo: '#/editor',
-      layout: 'page',
-      body: el('div', { class: 'centered' }, [
-        el('p', { class: 'lead', text: strings.poolMissing }),
-        actionButton(strings.editorBack, {
-          className: 'btn--primary btn--lg',
-          'data-primary': 'true',
-          onClick: () => { location.hash = '#/editor'; },
-        }),
-      ]),
-    };
-  }
+  if (!pool) return missingScreen('#/editor');
 
   const { topics, questions } = countPool(pool);
   const body = el('div', { class: 'pooleditor' });
 
-  const nameField = el('input', {
-    type: 'text',
-    class: 'field field--title',
-    id: 'pool-name',
-    value: pool.name,
-    maxlength: '200',
-    'aria-label': strings.poolNamePlaceholder,
-    autocomplete: 'off',
-    enterkeyhint: 'done',
-  });
-  nameField.addEventListener('change', () => {
-    const next = nameField.value.trim();
-    if (next && next !== pool.name) {
-      pool.name = next;
-      savePools();
-      // Header and document title carry the name too: repaint keeps them in sync.
-      repaint(pool.id, { keepFocus: 'pool-name' });
-    }
-  });
-  nameField.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') { event.preventDefault(); nameField.blur(); }
-  });
-
-  body.append(el('div', { class: 'pooleditor__head' }, [
-    el('div', { class: 'field-group field-group--grow' }, [
-      el('label', { class: 'field-label', for: 'pool-name', text: strings.poolNamePlaceholder }),
-      nameField,
-    ]),
-    el('p', { class: 'pooleditor__count', text: `${plural(strings.topicsOne, strings.topicsMany, topics)} · ${plural(strings.questionsOne, strings.questionsMany, questions)}` }),
-  ]));
+  body.append(nameBar({
+    name: pool.name,
+    meta: `${plural(strings.topicsOne, strings.topicsMany, topics)} · ${plural(strings.questionsOne, strings.questionsMany, questions)}`,
+    fieldLabel: strings.poolNamePlaceholder,
+    onSave: (next) => { pool.name = next; savePools(); repaint(pool.id); },
+  }));
 
   body.append(el('div', { class: 'editor__bar' }, [
-    actionButton(strings.newTopic, { className: 'btn--primary', iconName: 'plusBox', onClick: () => addTopic(pool) }),
+    actionButton(strings.newTopic, {
+      className: 'btn--primary', iconName: 'plusBox',
+      onClick: () => addTopic(pool),
+    }),
   ]));
 
   if (pool.topics.length === 0) {
@@ -83,12 +60,22 @@ export function renderPoolEditor(poolId) {
       el('p', { class: 'empty__hint', text: strings.editorPoolHint }),
     ]));
   } else {
-    body.append(el('h2', { class: 'section-head', text: strings.poolTopicsHead }));
+    const list = el('div', { class: 'topics' });
+    pool.topics.forEach((topic) => list.append(topicRow(pool, topic)));
+    enableReorder(list, '.topic-row', {
+      onDrop: (item) => {
+        moveTo(pool.topics, item.dataset.topicId, indexOfItem(list, item, '.topic-row'));
+        savePools();
+        repaint(pool.id);
+      },
+      onKeyMove: (item, delta) => {
+        moveBy(pool.topics, item.dataset.topicId, delta);
+        savePools();
+        repaint(pool.id, `[data-topic-id="${item.dataset.topicId}"] .drag`);
+      },
+    });
+    body.append(list);
   }
-
-  const list = el('div', { class: 'topics' });
-  pool.topics.forEach((topic, index) => list.append(topicBlock(pool, topic, index)));
-  body.append(list);
 
   return {
     title: pool.name,
@@ -99,61 +86,150 @@ export function renderPoolEditor(poolId) {
   };
 }
 
-/** A topic with its questions directly underneath: no accordion, no hidden state. */
-function topicBlock(pool, topic, index) {
-  const block = el('section', { class: 'topic topic--open', dataset: { topicId: topic.id } });
-  const qCount = topic.questions.length;
+function topicRow(pool, topic) {
+  const row = el('div', { class: 'topic-row', dataset: { topicId: topic.id } });
 
-  const name = el('span', { class: 'topic__name', text: topic.name });
-  const meta = el('span', { class: 'topic__meta', text: plural(strings.questionsOne, strings.questionsMany, qCount) });
-
-  // Reorder and delete repeat on every row: icons keep the row short. Everything that
-  // creates or names something gets a word.
-  const tools = el('div', { class: 'topic__tools' }, [
-    iconButton('up', `${topic.name} — ${strings.moveUp}`, {
-      className: 'btn--ghost', disabled: index === 0, onClick: () => moveItem(pool.topics, index, -1, pool.id),
-    }),
-    iconButton('down', `${topic.name} — ${strings.moveDown}`, {
-      className: 'btn--ghost', disabled: index === pool.topics.length - 1, onClick: () => moveItem(pool.topics, index, 1, pool.id),
-    }),
-    actionButton(strings.renameAction, {
-      className: 'btn--ghost btn--sm', 'aria-label': `${topic.name} — ${strings.renameAction}`,
-      dataset: { short: strings.renameShort },
-      onClick: () => startEditTopic(block, pool, topic),
-    }),
-    actionButton(strings.addQuestionShort, {
-      className: 'btn--primary btn--sm', 'aria-label': `${topic.name} — ${strings.newQuestion}`,
-      dataset: { short: strings.addQuestionShort },
-      onClick: () => addQuestion(pool, topic),
-    }),
-    // Deleting the whole topic sits behind a divider so it cannot be mistaken for the
-    // delete on a question row underneath.
-    el('span', { class: 'topic__toolgap', 'aria-hidden': 'true' }),
-    iconButton('trash', `${topic.name} — ${strings.deleteTopic}`, {
-      className: 'btn--ghost btn--danger-ghost', onClick: () => askDeleteTopic(block, pool, topic),
-    }),
+  const open = el('button', {
+    type: 'button',
+    class: 'topic-row__main',
+    'aria-label': `${topic.name} — ${strings.openTopic}`,
+  }, [
+    el('span', { class: 'topic-row__name', text: topic.name }),
+    el('span', { class: 'topic-row__meta' }, [
+      plural(strings.questionsOne, strings.questionsMany, topic.questions.length),
+      topic.shuffle ? el('span', { class: 'tag', text: strings.shuffleShort }) : null,
+    ]),
   ]);
+  open.addEventListener('click', () => {
+    location.hash = `#/editor/pool/${pool.id}/topic/${topic.id}`;
+  });
 
-  block.append(el('div', { class: 'topic__head' }, [
-    el('div', { class: 'topic__title' }, [name, meta]),
-    tools,
+  row.append(
+    dragHandle(`${topic.name} — ${strings.moveHandle}`),
+    open,
+    iconButton('trash', `${topic.name} — ${strings.deleteTopic}`, {
+      className: 'btn--ghost btn--danger-ghost',
+      onClick: () => askDeleteTopic(row, pool, topic),
+    }),
+  );
+  return row;
+}
+
+function addTopic(pool) {
+  const taken = new Set(pool.topics.map((t) => t.name));
+  let name = strings.newTopicName;
+  let n = 2;
+  while (taken.has(name)) { name = `${strings.newTopicName} ${n}`; n += 1; }
+  pool.topics.push({ id: newId(), name, shuffle: false, questions: [] });
+  savePools();
+  repaint(pool.id);
+}
+
+function askDeleteTopic(row, pool, topic) {
+  inlineConfirm(row, format(strings.confirmDeleteTopic, {
+    name: topic.name, questions: num(topic.questions.length),
+  }), {
+    onConfirm: () => {
+      pool.topics = pool.topics.filter((t) => t.id !== topic.id);
+      delete state.game.orders[topic.id];
+      delete state.game.used[topic.id];
+      savePools();
+      saveGame();
+      repaint(pool.id);
+    },
+    onCancel: () => repaint(pool.id),
+  });
+}
+
+// ---------- topic: its questions ----------
+
+export function renderTopicEditor(poolId, topicId) {
+  const pool = state.pools.find((p) => p.id === poolId) || null;
+  const topic = pool ? pool.topics.find((t) => t.id === topicId) || null : null;
+  if (!pool || !topic) return missingScreen('#/editor');
+
+  const body = el('div', { class: 'pooleditor' });
+
+  body.append(nameBar({
+    name: topic.name,
+    meta: plural(strings.questionsOne, strings.questionsMany, topic.questions.length),
+    fieldLabel: strings.topicNamePlaceholder,
+    onSave: (next) => { topic.name = next; savePools(); repaint(pool.id); },
+  }));
+
+  const shuffle = el('input', {
+    type: 'checkbox',
+    class: 'switch__input',
+    id: 'topic-shuffle',
+    checked: topic.shuffle === true,
+  });
+  shuffle.addEventListener('change', () => {
+    topic.shuffle = shuffle.checked;
+    // The order is rolled fresh the next time the topic is played.
+    delete state.game.orders[topic.id];
+    savePools();
+    saveGame();
+  });
+  body.append(el('div', { class: 'setting' }, [
+    el('label', { class: 'switch', for: 'topic-shuffle' }, [
+      shuffle,
+      el('span', { class: 'switch__track', 'aria-hidden': 'true' }),
+      el('span', { class: 'switch__label', text: strings.shuffle }),
+    ]),
+    el('p', { class: 'setting__hint', text: strings.shuffleHint }),
   ]));
 
-  const questions = el('div', { class: 'questions', id: `questions-${topic.id}` });
-  if (qCount === 0) questions.append(el('p', { class: 'questions__empty', text: strings.noQuestionsYet }));
-  topic.questions.forEach((question, qIndex) => {
-    questions.append(questionRow(pool, topic, question, qIndex));
-  });
-  block.append(questions);
-  return block;
+  body.append(el('div', { class: 'editor__bar' }, [
+    actionButton(strings.newQuestion, {
+      className: 'btn--primary', iconName: 'plusBox',
+      onClick: () => addQuestion(pool, topic),
+    }),
+  ]));
+
+  if (topic.questions.length === 0) {
+    body.append(el('div', { class: 'empty empty--editor' }, [
+      el('p', { class: 'empty__text', text: strings.emptyTopicQuestions }),
+    ]));
+  } else {
+    const list = el('div', { class: 'questions' });
+    topic.questions.forEach((question, index) => list.append(questionRow(pool, topic, question, index)));
+    enableReorder(list, '.qrow', {
+      onDrop: (item) => {
+        moveTo(topic.questions, item.dataset.questionId, indexOfItem(list, item, '.qrow'));
+        renumber(list);
+        savePools();
+        repaint(pool.id);
+      },
+      onKeyMove: (item, delta) => {
+        moveBy(topic.questions, item.dataset.questionId, delta);
+        savePools();
+        repaint(pool.id, `[data-question-id="${item.dataset.questionId}"] .drag`);
+      },
+    });
+    body.append(list);
+  }
+
+  return {
+    title: topic.name,
+    subtitle: pool.name,
+    backTo: `#/editor/pool/${pool.id}`,
+    layout: 'page',
+    body,
+  };
 }
 
 function questionRow(pool, topic, question, index) {
   const row = el('div', { class: 'qrow', dataset: { questionId: question.id } });
   const n = num(index + 1);
 
-  const qField = el('textarea', { class: 'field field--q', rows: '2', 'aria-label': `${strings.questionPlaceholder} ${n}`, placeholder: strings.questionPlaceholder, spellcheck: 'false' });
-  const aField = el('textarea', { class: 'field field--a', rows: '2', 'aria-label': `${strings.answerPlaceholder} ${n}`, placeholder: strings.answerPlaceholder, spellcheck: 'false' });
+  const qField = el('textarea', {
+    class: 'field field--q', rows: '2', 'aria-label': `${strings.questionLabel} ${n}`,
+    placeholder: strings.questionPlaceholder, spellcheck: 'false',
+  });
+  const aField = el('textarea', {
+    class: 'field field--a', rows: '2', 'aria-label': `${strings.answerLabelShort} ${n}`,
+    placeholder: strings.answerPlaceholder, spellcheck: 'false',
+  });
   qField.textContent = question.question;
   aField.textContent = question.answer;
 
@@ -165,123 +241,28 @@ function questionRow(pool, topic, question, index) {
   };
   qField.addEventListener('input', commit);
   aField.addEventListener('input', commit);
-  const onKey = (event) => {
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); event.target.blur(); }
-  };
-  qField.addEventListener('keydown', onKey);
-  aField.addEventListener('keydown', onKey);
+  for (const field of [qField, aField]) {
+    field.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); field.blur(); }
+    });
+  }
 
   const fields = el('div', { class: 'qrow__fields' }, [
     el('label', { class: 'qrow__label' }, [el('span', { class: 'qrow__tag', text: n }), qField]),
-    el('label', { class: 'qrow__label qrow__label--answer' }, [el('span', { class: 'qrow__tag qrow__tag--answer', text: 'A' }), aField]),
+    el('label', { class: 'qrow__label qrow__label--answer' }, [
+      el('span', { class: 'qrow__tag qrow__tag--answer', text: 'A' }), aField,
+    ]),
   ]);
 
-  const tools = el('div', { class: 'qrow__tools' }, [
-    iconButton('up', `${strings.questionPlaceholder} ${n} — ${strings.moveUp}`, {
-      className: 'btn--ghost btn--sm', disabled: index === 0, onClick: () => moveItem(topic.questions, index, -1, pool.id),
+  row.append(
+    dragHandle(`${strings.questionLabel} ${n} — ${strings.moveHandle}`),
+    fields,
+    iconButton('trash', `${strings.questionLabel} ${n} — ${strings.deleteQuestion}`, {
+      className: 'btn--ghost btn--danger-ghost',
+      onClick: () => askDeleteQuestion(row, pool, topic, question),
     }),
-    iconButton('down', `${strings.questionPlaceholder} ${n} — ${strings.moveDown}`, {
-      className: 'btn--ghost btn--sm', disabled: index === topic.questions.length - 1,
-      onClick: () => moveItem(topic.questions, index, 1, pool.id),
-    }),
-    iconButton('trash', `${strings.questionPlaceholder} ${n} — ${strings.deleteQuestion}`, {
-      className: 'btn--ghost btn--sm btn--danger-ghost', onClick: () => askDeleteQuestion(row, pool, topic, question),
-    }),
-  ]);
-
-  row.append(fields, tools);
+  );
   return row;
-}
-
-// ---------- actions ----------
-
-/** Repaints the current pool editor without a route round-trip. */
-function repaint(poolId, { keepFocus = null } = {}) {
-  window.dispatchEvent(new HashChangeEvent('hashchange'));
-  if (keepFocus) {
-    afterPaint(() => {
-      const field = document.getElementById(keepFocus);
-      if (field) { field.focus(); field.select(); }
-    });
-  }
-}
-
-function moveItem(list, index, delta, poolId) {
-  const target = index + delta;
-  if (target < 0 || target >= list.length) return;
-  const [item] = list.splice(index, 1);
-  list.splice(target, 0, item);
-  savePools();
-  repaint(poolId);
-}
-
-function addTopic(pool) {
-  const taken = new Set(pool.topics.map((t) => t.name));
-  let name = strings.newTopic;
-  let n = 2;
-  while (taken.has(name)) { name = `${strings.newTopic} ${n}`; n += 1; }
-  const topic = { id: newId(), name, questions: [] };
-  pool.topics.push(topic);
-  savePools();
-  repaint(pool.id);
-  // A new topic starts as a shell: go straight to its name so it can be typed over.
-  afterPaint(() => {
-    const block = document.querySelector(`[data-topic-id="${CSS.escape(topic.id)}"]`);
-    if (block) startEditTopic(block, pool, topic);
-  });
-}
-
-function startEditTopic(block, pool, topic) {
-  const head = block.querySelector('.topic__head');
-  const title = head ? head.querySelector('.topic__title') : null;
-  // Already editing (a new topic opens its name field by itself): nothing to swap out.
-  if (!title) {
-    const existing = block.querySelector('.topic__edit input');
-    if (existing) { existing.focus(); existing.select(); }
-    return;
-  }
-  const input = el('input', {
-    type: 'text',
-    class: 'field field--inline',
-    value: topic.name,
-    maxlength: '200',
-    'aria-label': strings.topicNamePlaceholder,
-    autocomplete: 'off',
-    enterkeyhint: 'done',
-  });
-  const wrap = el('div', { class: 'topic__edit' }, [input]);
-  title.replaceWith(wrap);
-  input.focus();
-  input.select();
-  let done = false;
-  const commit = (keep) => {
-    if (done) return;
-    done = true;
-    const next = input.value.trim();
-    if (keep && next) topic.name = next;
-    savePools();
-    repaint(pool.id);
-  };
-  input.addEventListener('input', () => { done = false; });
-  input.addEventListener('blur', () => commit(true));
-  input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') { event.preventDefault(); done = false; commit(true); }
-    else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); done = false; commit(false); }
-  });
-}
-
-function askDeleteTopic(block, pool, topic) {
-  inlineConfirm(block, format(strings.confirmDeleteTopic, {
-    name: topic.name, questions: num(topic.questions.length),
-  }), {
-    onConfirm: () => {
-      pool.topics = pool.topics.filter((t) => t.id !== topic.id);
-      savePools();
-      // Question progress is keyed by topic id; a removed topic takes its count along.
-      repaint(pool.id);
-    },
-    onCancel: () => repaint(pool.id),
-  });
 }
 
 function addQuestion(pool, topic) {
@@ -305,4 +286,102 @@ function askDeleteQuestion(row, pool, topic, question) {
     },
     onCancel: () => repaint(pool.id),
   });
+}
+
+// ---------- shared pieces ----------
+
+/**
+ * A title with its name, a meta line and one "Umbenennen" button. Editing opens a field with
+ * "Speichern" and "Abbrechen", so there is always a visible way back out — an inline field
+ * that only committed on blur never offered one.
+ */
+function nameBar({ name, meta, fieldLabel, onSave }) {
+  const bar = el('div', { class: 'namebar' });
+
+  const show = () => {
+    bar.replaceChildren(
+      el('div', { class: 'namebar__text' }, [
+        el('h2', { class: 'namebar__name', text: name }),
+        el('p', { class: 'namebar__meta', text: meta }),
+      ]),
+      actionButton(strings.renameAction, { className: 'btn--ghost btn--sm', onClick: edit }),
+    );
+  };
+
+  const edit = () => {
+    const field = el('input', {
+      type: 'text', class: 'field namebar__field', value: name,
+      maxlength: '200', 'aria-label': fieldLabel, autocomplete: 'off', enterkeyhint: 'done',
+    });
+    const save = actionButton(strings.saveAction, { className: 'btn--primary btn--sm' });
+    const cancel = actionButton(strings.cancel, { className: 'btn--ghost btn--sm' });
+    const commit = (keep) => {
+      const next = field.value.trim();
+      if (keep && next && next !== name) { onSave(next); return; }
+      show();
+      bar.querySelector('button').focus();
+    };
+    save.addEventListener('click', () => commit(true));
+    cancel.addEventListener('click', () => commit(false));
+    field.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') { event.preventDefault(); commit(true); }
+      else if (event.key === 'Escape') { event.preventDefault(); commit(false); }
+    });
+    bar.replaceChildren(field, el('div', { class: 'namebar__actions' }, [save, cancel]));
+    field.focus();
+    field.select();
+  };
+
+  show();
+  return bar;
+}
+
+/** The grip. Markup comes from the icon set, never from user data. */
+function dragHandle(label) {
+  const handle = el('button', {
+    type: 'button',
+    class: 'btn btn--ghost drag',
+    'aria-label': label,
+    title: label,
+  });
+  handle.innerHTML = icon('drag');
+  return handle;
+}
+
+function moveTo(list, id, index) {
+  if (index < 0) return;
+  const from = list.findIndex((item) => item.id === id);
+  if (from < 0 || from === index) return;
+  const [item] = list.splice(from, 1);
+  list.splice(index, 0, item);
+}
+
+function moveBy(list, id, delta) {
+  const from = list.findIndex((item) => item.id === id);
+  const to = from + delta;
+  if (from < 0 || to < 0 || to >= list.length) return;
+  moveTo(list, id, to);
+}
+
+/** Keeps the visible numbers true after a drop. */
+function renumber(list) {
+  [...list.querySelectorAll('.qrow')].forEach((row, index) => {
+    const tag = row.querySelector('.qrow__tag');
+    if (tag) tag.textContent = num(index + 1);
+  });
+}
+
+function missingScreen(backTo) {
+  return {
+    title: strings.editorTitle,
+    backTo,
+    layout: 'page',
+    body: el('div', { class: 'centered' }, [
+      el('p', { class: 'lead', text: strings.poolMissing }),
+      actionButton(strings.editorBack, {
+        className: 'btn--primary btn--lg', 'data-primary': 'true',
+        onClick: () => { location.hash = backTo; },
+      }),
+    ]),
+  };
 }

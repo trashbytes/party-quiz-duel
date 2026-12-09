@@ -17,6 +17,7 @@ const labels = {
   check: 'Fertig',
   warning: 'Achtung',
   crown: 'Führend',
+  drag: 'Verschieben',
 };
 
 const paths = {
@@ -36,6 +37,7 @@ const paths = {
   check: '<path d="m5 12 5 5L19 7"/>',
   warning: '<path d="M12 4 3 20h18L12 4ZM12 10v5M12 18h.01"/>',
   crown: '<path d="m4 8 4 4 4-6 4 6 4-4-1.6 9H5.6L4 8Z"/>',
+  drag: '<path d="M9 6h.01M9 12h.01M9 18h.01M15 6h.01M15 12h.01M15 18h.01"/>',
 };
 
 const ICONS = {};

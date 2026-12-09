@@ -7,7 +7,7 @@ import { renderHome } from './views/home.js';
 import { renderBoard } from './views/board.js';
 import { renderCard } from './views/card.js';
 import { renderEditor } from './views/editor.js';
-import { renderPoolEditor } from './views/pool-editor.js';
+import { renderPoolEditor, renderTopicEditor } from './views/pool-editor.js';
 import { renderImport } from './views/import-panel.js';
 
 // ---------- state ----------
@@ -262,6 +262,7 @@ export function back() {
   const { name } = state.route;
   if (name === 'question' || name === 'answer') navigate('#/pool');
   else if (name === 'pool') navigate('#/home');
+  else if (name === 'topicEditor') navigate(`#/editor/pool/${state.route.poolId}`);
   else if (name === 'poolEditor') navigate('#/editor');
   else if (name === 'editor') navigate('#/home');
   else if (name === 'notFound') navigate('#/home');
@@ -275,6 +276,9 @@ function parseRoute(hash) {
     if (parts[0] === 'question') return { name: 'question' };
     if (parts[0] === 'answer') return { name: 'answer' };
     if (parts[0] === 'editor') {
+      if (parts[1] === 'pool' && parts[2] && parts[3] === 'topic' && parts[4]) {
+        return { name: 'topicEditor', poolId: parts[2], topicId: parts[4] };
+      }
       if (parts[1] === 'pool' && parts[2]) return { name: 'poolEditor', poolId: parts[2] };
       return { name: 'editor' };
     }
@@ -300,6 +304,7 @@ function route() {
     case 'answer': descriptor = renderCard(routeInfo.name === 'answer'); break;
     case 'editor': descriptor = renderEditor(); break;
     case 'poolEditor': descriptor = renderPoolEditor(routeInfo.poolId); break;
+    case 'topicEditor': descriptor = renderTopicEditor(routeInfo.poolId, routeInfo.topicId); break;
     case 'import': descriptor = renderImport(); break;
     case 'notFound': descriptor = notFoundScreen(); break;
     default: descriptor = renderHome();
@@ -549,6 +554,7 @@ function openMenu() {
   });
   item(strings.resetGame, 'check', () => {
     state.game.used = {};
+    state.game.orders = {};
     saveGame();
     closeSheet();
     route();

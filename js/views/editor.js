@@ -56,8 +56,8 @@ function poolRow(pool) {
   ]);
   main.addEventListener('click', () => navigate(`#/editor/pool/${pool.id}`));
 
+  // No rename here: the pool's name is edited in the pool editor, together with its topics.
   row.append(main, el('div', { class: 'row__tools' }, [
-    iconButton('edit', `${pool.name} — ${strings.renameAction}`, { className: 'btn--ghost', onClick: () => renamePool(row, pool) }),
     iconButton('copy', `${pool.name} — ${strings.duplicateAction}`, { className: 'btn--ghost', onClick: () => duplicatePool(pool) }),
     iconButton('download', `${pool.name} — ${strings.exportAction}`, { className: 'btn--ghost', onClick: () => exportPool(pool) }),
     iconButton('trash', `${pool.name} — ${strings.delete}`, { className: 'btn--ghost btn--danger-ghost', onClick: () => askDeletePool(row, pool) }),
@@ -88,37 +88,6 @@ export function uniquePoolName(base, withCopy = false) {
   let n = 2;
   while (taken.has(`${stem} ${n}`)) n += 1;
   return `${stem} ${n}`;
-}
-
-function renamePool(row, pool) {
-  const main = row.querySelector('.row__main');
-  const field = el('input', {
-    type: 'text',
-    class: 'field field--inline',
-    value: pool.name,
-    maxlength: '200',
-    'aria-label': strings.poolNamePlaceholder,
-    autocomplete: 'off',
-    enterkeyhint: 'done',
-  });
-  main.replaceWith(field);
-  field.focus();
-  field.select();
-  let done = false;
-  const commit = (keep) => {
-    if (done) return;
-    done = true;
-    const next = field.value.trim();
-    if (keep && next) pool.name = next;
-    savePools();
-    location.hash = '#/editor';
-  };
-  field.addEventListener('input', () => { done = false; });
-  field.addEventListener('blur', () => commit(true));
-  field.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') { event.preventDefault(); done = false; commit(true); }
-    else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); done = false; commit(false); }
-  });
 }
 
 function askDeletePool(row, pool) {
