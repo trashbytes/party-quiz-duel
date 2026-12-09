@@ -398,13 +398,13 @@ async function main() {
 
     // --- 7. score
     section('Score');
-    const before = await cdp.eval('window.__partyquizduel.game.scores.team1');
+    const before = await cdp.eval('window.__partyquizduel.game.teams[0].score');
     await cdp.eval('document.querySelector(".team--team1 [data-step=plus]").click()');
-    const after = await cdp.eval('window.__partyquizduel.game.scores.team1');
+    const after = await cdp.eval('window.__partyquizduel.game.teams[0].score');
     check('"+" on team 1 increments the score', after === before + 1, `${before} -> ${after}`);
     check('score bar shows the new score', await cdp.eval('document.querySelector(".team--team1 .team__score").textContent') === String(after));
     await reload();
-    const afterReload = await cdp.eval('window.__partyquizduel.game.scores.team1');
+    const afterReload = await cdp.eval('window.__partyquizduel.game.teams[0].score');
     check('score survives a reload', afterReload === after, `${after} -> ${afterReload}`);
     const usedAfterReload = await cdp.eval(`(() => {
       const g = window.__partyquizduel.game;
@@ -415,6 +415,88 @@ async function main() {
     await cdp.waitFor('document.querySelectorAll(".tile").length');
     const disabledAfterReload = await cdp.eval('document.querySelectorAll(".tile:disabled").length');
     check('the exhausted tile is still exhausted after a reload', disabledAfterReload === 1, String(disabledAfterReload));
+
+    // --- 7b. two to six teams
+    section('Teams');
+    const teamCount = await cdp.eval('window.__partyquizduel.game.teams.length');
+    check('a fresh game starts with two teams', teamCount === 2, String(teamCount));
+    check('the dock renders one half per team',
+      await cdp.eval('document.querySelectorAll(".scorebar .team").length') === teamCount);
+
+    // Grow to the limit through the menu the host actually uses.
+    for (let n = teamCount; n < 6; n += 1) {
+      await cdp.eval('document.querySelector("[data-menu]").click()');
+      await cdp.waitFor('document.querySelector(".sheet")');
+      await cdp.eval('window.__smoke.button("Team hinzufügen").click()');
+      await cdp.waitFor(`window.__partyquizduel.game.teams.length === ${n + 1}`, { label: `team ${n + 1}` });
+    }
+    check('the menu adds teams up to six', await cdp.eval('window.__partyquizduel.game.teams.length') === 6);
+    check('six teams render six halves in the dock',
+      await cdp.eval('document.querySelectorAll(".scorebar .team").length') === 6);
+    const addDisabled = await cdp.eval(`(() => {
+      const b = window.__smoke.button('Team hinzufügen');
+      return b ? { disabled: b.disabled, count: window.__partyquizduel.game.teams.length } : { disabled: false, count: 0 };
+    })()`);
+    check('a seventh team is not offered', addDisabled.disabled === true, JSON.stringify(addDisabled));
+
+    const sixSizes = await cdp.eval(`(() => [...document.querySelectorAll('.scorebar .btn--score')].map(b => {
+      const r = b.getBoundingClientRect();
+      return Math.round(Math.min(r.width, r.height));
+    }))()`);
+    check('with six teams every score button still holds 56 px',
+      sixSizes.length === 12 && sixSizes.every((s) => s >= 56), JSON.stringify(sixSizes));
+    const dockOverflow = await cdp.eval(`(() => {
+      const doc = document.documentElement;
+      const bar = document.querySelector('.scorebar');
+      return { doc: doc.scrollWidth - doc.clientWidth, bar: bar.scrollWidth - bar.clientWidth,
+        height: Math.round(bar.getBoundingClientRect().height) };
+    })()`);
+    check('six teams do not overflow the dock', dockOverflow.doc <= 0 && dockOverflow.bar <= 0, JSON.stringify(dockOverflow));
+
+    // The leading team wears the crown, and it moves with the score.
+    await cdp.eval('document.querySelector(".team--team1 [data-step=plus]").click()');
+    const crown = await cdp.eval(`(() => {
+      const g = window.__partyquizduel.game;
+      const best = Math.max(...g.teams.map(t => t.score));
+      const leading = g.teams.filter(t => t.score === best && best > 0).map(t => t.id);
+      const crowned = [...document.querySelectorAll('.team--leading')].map(t => t.dataset.team);
+      return { leading, crowned };
+    })()`);
+    check('the leading team carries the crown', JSON.stringify(crown.crowned.sort()) === JSON.stringify(crown.leading.sort()), JSON.stringify(crown));
+
+    // Scores and names survive a reload with six teams.
+    await cdp.eval(`(() => { const g = window.__partyquizduel.game; g.teams[5].score = 4; g.teams[5].name = 'Sechste'; })()`);
+    await cdp.eval('window.__partyquizduel.game.teams.length && localStorage.setItem("partyquizduel.game", JSON.stringify(window.__partyquizduel.game))');
+    await reload();
+    const sixAfter = await cdp.eval('window.__partyquizduel.game.teams.length');
+    const sixth = await cdp.eval('window.__partyquizduel.game.teams[5]');
+    check('six teams and their scores survive a reload', sixAfter === 6 && sixth.name === 'Sechste' && sixth.score === 4, JSON.stringify(sixth));
+    check('the reloaded dock still shows six halves',
+      await cdp.eval('document.querySelectorAll(".scorebar .team").length') === 6);
+
+    // Back to two: removing is possible down to the floor, never below it.
+    for (let n = 6; n > 2; n -= 1) {
+      await cdp.eval('document.querySelector("[data-menu]").click()');
+      await cdp.waitFor('document.querySelector(".sheet")');
+      await cdp.eval(`(() => {
+        // Remove the last row: team 1 must survive, other checks still address it.
+        const row = [...document.querySelectorAll('.menu__team')].pop();
+        [...row.querySelectorAll('button')].find(b => (b.getAttribute('aria-label')||'').includes('Team entfernen')).click();
+      })()`);
+      await cdp.waitFor('document.querySelector(".confirm")');
+      await cdp.eval('window.__smoke.byText(".confirm button", "Team entfernen").click()');
+      await cdp.waitFor(`window.__partyquizduel.game.teams.length === ${n - 1}`, { label: `remove to ${n - 1}` });
+    }
+    check('teams can be removed back to two', await cdp.eval('window.__partyquizduel.game.teams.length') === 2);
+    const removeFloor = await cdp.eval(`(() => {
+      document.querySelector('[data-menu]').click();
+      const row = [...document.querySelectorAll('.menu__team')].pop();
+      const btn = [...row.querySelectorAll('button')].find(b => (b.getAttribute('aria-label')||'').includes('Team entfernen'));
+      btn.click();
+      return { teams: window.__partyquizduel.game.teams.length, confirm: Boolean(document.querySelector('.confirm')) };
+    })()`);
+    check('the last two teams cannot be removed', removeFloor.teams === 2 && removeFloor.confirm === false, JSON.stringify(removeFloor));
+    await cdp.eval('document.querySelector(".sheet__close").click()');
 
     // The score bar is present on every screen.
     const barOn = async () => cdp.eval('Boolean(document.querySelector(".scorebar .team--team1 [data-step=plus]"))');
@@ -545,7 +627,7 @@ async function main() {
     // Corrupt storage degrades to defaults without throwing.
     await cdp.eval('localStorage.setItem("partyquizduel.game", "{broken"); localStorage.setItem("partyquizduel.pools", "not json");');
     await reload();
-    check('corrupt stored data degrades to defaults', await cdp.eval('window.__partyquizduel.game.scores.team1 === 0 && window.__partyquizduel.pools.length === 0'));
+    check('corrupt stored data degrades to defaults', await cdp.eval('window.__partyquizduel.game.teams[0].score === 0 && window.__partyquizduel.pools.length === 0'));
     await cdp.eval('localStorage.clear()');
 
     // --- 9. no horizontal overflow at 390x844
@@ -611,7 +693,7 @@ async function main() {
       const clip = await cdp.eval(`(() => {
         const bar = document.querySelector('.scorebar');
         const r = bar.getBoundingClientRect();
-        const out = [...bar.querySelectorAll('.btn--score, .team__score, .team__name, .scorebar__menu')]
+        const out = [...bar.querySelectorAll('.btn--score, .team__score, .team__name, .team__crown')]
           .filter((el) => { const b = el.getBoundingClientRect(); return b.bottom > window.innerHeight + 0.5 || b.top < r.top - 0.5; });
         return { overflow: bar.scrollHeight - bar.clientHeight, outside: out.length, barH: Math.round(r.height) };
       })()`);
@@ -624,53 +706,76 @@ async function main() {
     const shortBar = await cdp.eval(`(() => {
       const team = document.querySelector('.team');
       const bar = document.querySelector('.scorebar');
-      return { teamDir: getComputedStyle(team).flexDirection, barH: Math.round(bar.getBoundingClientRect().height) };
+      const score = document.querySelector('.team--team1 .team__score');
+      const plus = document.querySelector('.team--team1 [data-step=plus]').getBoundingClientRect();
+      return {
+        teamDir: getComputedStyle(team).flexDirection,
+        barH: Math.round(bar.getBoundingClientRect().height),
+        scoreSize: Math.round(parseFloat(getComputedStyle(score).fontSize)),
+        plusW: Math.round(plus.width),
+      };
     })()`);
-    check('a short wide window keeps the desktop score bar', shortBar.teamDir === 'column' && shortBar.barH >= 150, JSON.stringify(shortBar));
+    check('a short wide window keeps the desktop score bar',
+      shortBar.teamDir === 'column' && shortBar.scoreSize >= 44 && shortBar.plusW >= 56 && shortBar.barH >= 96,
+      JSON.stringify(shortBar));
 
-    // Resize round trip: the board must come back identical to a fresh load at that size,
-    // which is what the stale clip-path broke.
+    // Board geometry: every tile is its own panel, so the grid must never clip or hide one.
+    // Reading in the same task as the click proves the first paint is already correct,
+    // without a ResizeObserver or rAF rescue afterwards.
+    const GEOMETRY = `(() => {
+      const b = document.querySelector('.board');
+      if (!b) return null;
+      const box = b.getBoundingClientRect();
+      const tiles = [...b.querySelectorAll('.tile')];
+      return {
+        cols: getComputedStyle(b).gridTemplateColumns.split(' ').length,
+        tiles: tiles.length,
+        w: Math.round(box.width),
+        h: Math.round(box.height),
+        outside: tiles.filter((t) => {
+          const r = t.getBoundingClientRect();
+          return r.right > box.right + 0.5 || r.left < box.left - 0.5 || r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5;
+        }).length,
+      };
+    })()`;
+
     await cdp.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await goto('#/home');
     await cdp.waitFor('document.querySelectorAll(".pool").length > 0');
-    // Read in the same task as the click: the paint has attached the board, and no
-    // ResizeObserver callback can have run yet, so this proves the fit happened at paint
-    // time rather than being rescued by the observer one frame later (the phantom-cell bug).
     await cdp.eval(`document.querySelector('.pool').click()`);
     await cdp.waitFor('location.hash === "#/pool"');
-    // Read immediately: the paint has attached the board, and no ResizeObserver callback
-    // can have run yet.
-    const firstPaint = await cdp.eval(`(() => {
-      const b = document.querySelector('.board');
-      return b ? { clip: b.style.getPropertyValue('--clip-r'), cols: b.style.getPropertyValue('--cols') } : null;
-    })()`);
-    check('board clips its incomplete last row on first paint',
-      Boolean(firstPaint) && parseFloat(firstPaint.clip) > 0, JSON.stringify(firstPaint));
+    const firstPaint = await cdp.eval(GEOMETRY);
+    check('the board lays out every tile on the first paint, none outside its box',
+      Boolean(firstPaint) && firstPaint.tiles === 13 && firstPaint.outside === 0 && firstPaint.cols === 4,
+      JSON.stringify(firstPaint));
     await sleep(250);
-    const fresh = await cdp.eval(`(() => { const b = document.querySelector('.board'); return { clip: b.style.getPropertyValue('--clip-r'), cols: b.style.getPropertyValue('--cols'), h: Math.round(b.getBoundingClientRect().height) }; })()`);
-    check('the same clip survives the first frame after paint', fresh.clip === firstPaint.clip, JSON.stringify({ firstPaint, fresh }));
+    const fresh = await cdp.eval(GEOMETRY);
+    check('the first frame after paint changes nothing about the board',
+      JSON.stringify(fresh) === JSON.stringify(firstPaint), JSON.stringify({ firstPaint, fresh }));
 
     const walk = [[1023, 800], [639, 900], [390, 844], [900, 760], [1440, 900]];
     const steps = [];
     for (const [w, h] of walk) {
       await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: w < 700 });
       await sleep(350);
-      steps.push(await cdp.eval(`(() => { const b = document.querySelector('.board'); return { w: ${w}, cols: b.style.getPropertyValue('--cols'), clip: b.style.getPropertyValue('--clip-r') }; })()`));
+      const step = await cdp.eval(GEOMETRY);
+      steps.push({ w, ...step });
     }
     const lastStep = steps[steps.length - 1];
     check('resize round trip restores the board',
-      lastStep.clip === fresh.clip && lastStep.cols === fresh.cols,
-      JSON.stringify({ fresh, lastStep }));
+      JSON.stringify(lastStep) === JSON.stringify({ w: 1440, ...fresh }), JSON.stringify({ fresh, lastStep }));
     check('board columns follow the width while dragging',
-      steps[0].cols === '3' && steps[1].cols === '2' && steps[2].cols === '2' && steps[3].cols === '3',
+      steps[0].cols === 3 && steps[1].cols === 2 && steps[2].cols === 2 && steps[3].cols === 3 && steps[4].cols === 4,
       JSON.stringify(steps.map((a) => `${a.w}:${a.cols}`)));
+    check('no tile overflows the board at any width while dragging',
+      steps.every((s) => s.outside === 0 && s.tiles === 13),
+      JSON.stringify(steps.map((a) => `${a.w}:${a.outside}/${a.tiles}`)));
 
-    // A background tab gets no ResizeObserver ticks, so returning to it must re-fit itself.
-    await cdp.eval(`(() => { const b = document.querySelector('.board'); b.style.setProperty('--cols', '2'); b.style.setProperty('--clip-r', '999px'); })()`);
+    // A tab that was hidden while the window changed size must come back correct.
     await cdp.eval(`document.dispatchEvent(new Event('visibilitychange'))`);
     await sleep(250);
-    const revived = await cdp.eval(`(() => { const b = document.querySelector('.board'); return { clip: b.style.getPropertyValue('--clip-r'), cols: b.style.getPropertyValue('--cols') }; })()`);
-    check('a returning tab re-fits a stale board', revived.clip === fresh.clip && revived.cols === fresh.cols, JSON.stringify(revived));
+    const revived = await cdp.eval(GEOMETRY);
+    check('a returning tab shows the same board', JSON.stringify(revived) === JSON.stringify(fresh), JSON.stringify(revived));
 
     // --- 10b. the editor stays usable on a phone: the topic action row must not overflow
     section('Editor layout');
@@ -803,7 +908,7 @@ async function main() {
     await cdp.waitFor('document.querySelectorAll(".pool").length === 1', { label: 'home before extras' });
     await cdp.eval('document.querySelector(".pool").click()');
     await cdp.waitFor('location.hash === "#/pool" && document.querySelectorAll(".tile").length');
-    await cdp.eval('document.querySelector(".scorebar__menu").click()');
+    await cdp.eval('document.querySelector("[data-menu]").click()');
     await cdp.waitFor('document.querySelector(".sheet")');
     check('score bar menu opens a sheet', await cdp.eval('document.querySelector(".sheet").textContent.includes("Punkte zurücksetzen")'));
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
@@ -821,6 +926,9 @@ async function main() {
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ' });
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: ' ', code: 'Space', windowsVirtualKeyCode: 32 });
     await cdp.waitFor('location.hash === "#/answer"');
+    // The hash changes before the hashchange handler repaints; wait for the painted card,
+    // otherwise the footer below is still the previous screen's.
+    await cdp.waitFor('document.querySelector(".card__answer")');
     check('Space triggers the primary action', await cdp.eval('location.hash') === '#/answer');
 
     // Team name edit saves on Enter.
@@ -828,7 +936,7 @@ async function main() {
     if (teamNameField) {
       await cdp.eval('window.__smoke.setValue(document.querySelector(".team__name-input"), "Die Roten"); document.querySelector(".team__name-input").dispatchEvent(new KeyboardEvent("keydown", {key:"Enter", bubbles:true}))');
       await cdp.waitFor('document.querySelector(".team--team1 .team__name")');
-      check('team name edits inline and saves', await cdp.eval('window.__partyquizduel.game.names.team1') === 'Die Roten');
+      check('team name edits inline and saves', await cdp.eval('window.__partyquizduel.game.teams[0].name') === 'Die Roten');
     } else {
       check('team name edits inline and saves', false, 'no inline field appeared');
     }

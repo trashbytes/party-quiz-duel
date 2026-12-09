@@ -17,14 +17,14 @@ Restrained: tinted neutrals plus one accent.
 | Token | Value | Use |
 |---|---|---|
 | `--bg` | `#0e0e10` | app background |
-| `--panel` | `#131313` | cards, board tiles |
+| `--panel` | `#131313` | cards, board tiles, dock cells |
 | `--panel-2` | `#1b1b1d` | raised rows, inputs |
-| `--line` | `rgba(255,255,255,0.12)` | borders, dividers |
+| `--line` | `rgba(255,255,255,0.12)` | borders, dividers, dock separators |
 | `--ink` | `#f4f4f5` | primary text |
-| `--muted` | `#9b9b9b` | secondary text, counts |
-| `--accent` | `#ff6600` | primary action, active topic, focus ring |
+| `--muted` | `#9b9b9b` | secondary text, counts, team names |
+| `--accent` | `#ff6600` | primary action, tick fill, crown, focus ring |
 | `--accent-ink` | `#241600` | text on accent |
-| `--accent-soft` | `rgba(255,102,0,0.12)` | accent-tinted surfaces |
+| `--accent-soft` | `rgba(255,102,0,0.12)` | answer tint, notices |
 | `--ok` | `#1fbb39` | score gain |
 | `--danger` | `#ee481e` | destructive action, exhausted topic |
 
@@ -36,13 +36,15 @@ Segoe UI stack (`'Segoe UI', Tahoma, Geneva, Verdana, sans-serif`), matching the
 
 | Role | Size | Weight |
 |---|---|---|
-| Question / answer on the card | `clamp(28px, 5.2vw, 72px)` | 700 |
-| Screen title | `clamp(22px, 2.6vw, 34px)` | 700 |
-| Board tile name | `clamp(15px, 1.5vw, 21px)` | 600 |
+| Question / answer on the card | `clamp(32px, 5vw, 76px)` | 700 |
+| Screen title | `clamp(20px, 2.2vw, 30px)` | 700 |
+| Board tile name | `clamp(19px, 1.9vw, 28px)` | 600 |
 | Board tile meta | 13–15px | 400, `--muted` |
+| Score in the dock | `clamp(40px, 4vw, 56px)`; 26–38px at five or six teams | 700 |
+| Team name in the dock | 13px, uppercase, 0.14em | 700, `--muted` |
 | Body / controls | 16–18px | 600 |
 
-Card text is centred and balanced; long questions shrink through the clamp and wrap, never scroll horizontally.
+Card text is left-aligned and balanced, and the display measure lives on the display element as `ch`. Long questions wrap; nothing scrolls horizontally and no word breaks mid-syllable.
 
 ## Space and shape
 
@@ -50,11 +52,12 @@ Card text is centred and balanced; long questions shrink through the clamp and w
 
 ## Components
 
-- **Screen shell**: full-viewport grid, `header` (title + home/back), `main` (scrolls if needed), `footer` (score bar). The footer is always visible on every screen.
-- **Score bar**: two halves, each with editable team name (inline, tap to edit), huge score, and a `−` / `+` pair of 64 px buttons. Tap the score itself to open a small action sheet (reset game, rename teams, reset scores).
-- **Board tile**: name, meta line (`7 / 10 Fragen` or `Aufgebraucht`), accent left bar when it has questions left, muted and struck-through when exhausted. Whole tile is the target.
-- **Question card / answer card**: full-stage panel, one large text block, a single bottom action (`Antwort zeigen` → `Weiter`). Reveal is a short cross-fade; no motion that costs the host time.
-- **Editor**: pool list → pool detail (topics accordion) → topic detail (question rows). Every row editable in place, drag-free reordering via explicit `↑` / `↓` buttons (touch-safe), delete behind a confirm.
+- **Screen shell**: full-viewport grid, `header` (brand or back + title + menu), `main` (scrolls if needed), `footer` (score dock). The dock is visible on every screen.
+- **Board**: a gap grid of independent tiles — 4 columns ≥1024 px, 3 columns 640–1023 px, 2 columns below. Each tile is its own bordered panel: topic name, a row of ticks (one per question, filled to `used`), then `7 / 10 Fragen`. Exhausted tiles recess, strike their name and turn their ticks `--danger`. An incomplete last row simply ends; nothing is measured or clipped.
+- **Score dock**: one column per team, two to six teams, separated by 1 px gaps over the line colour. Each column carries the editable team name (tap to rename), a small orange crown on every team that currently leads, the score, and a `−` / `+` pair of 56 px buttons beside it. A 3 px hairline along the bottom of each column is that team's share of all points. The menu is a button in the screen bar, never in the dock.
+- **Question card / answer card**: full-stage panel, one large text block, one wide bottom action (`Antwort zeigen` → `Weiter`). The answer card tints its ground `--accent-soft` and sets the answer in `--accent`.
+- **Home**: pool tiles at full width (one pool takes the whole measure), then a `Werkzeuge` block with Editor and Import.
+- **Editor**: pool list → pool detail (flat topics) → topic detail (question rows). Every row editable in place, drag-free reordering via explicit `↑` / `↓` buttons (touch-safe), delete behind an inline confirm.
 - **Import/export**: export as file download and as copyable text; import via file picker and via textarea paste.
 
 ## Interaction rules
@@ -62,15 +65,16 @@ Card text is centred and balanced; long questions shrink through the clamp and w
 - Interaction lands on `pointerdown`-equivalent taps; no `hover` is required to reach anything, no `mousedown`/right-click semantics.
 - All controls are `<button>` or a real form field; the container is not the click handler.
 - `touch-action: manipulation` globally; no double-tap zoom, no 300 ms delay.
-- Focus is visible (2 px `--accent` outline, offset 2 px) for keyboard users.
+- Focus is visible (2 px `--accent` outline, offset 2 px) for keyboard users. `Space` fires the primary action of a screen.
 - Transitions 120–180 ms, disabled under `prefers-reduced-motion`.
 
 ## Responsive
 
-- ≥ 1024 px: board tiles in a 4-column grid; score bar 25–30 % height.
+- ≥ 1024 px: board in 4 columns; the dock one column per team.
 - 640–1023 px: 3 columns, tile meta stays on one line.
-- < 640 px portrait: 2 columns; score bar becomes a compact strip with 56 px buttons; card text uses the lower clamp bound.
-- Landscape phone (height < 480 px): score bar collapses to a single slim row.
+- < 640 px: 2 columns; the dock wraps to two teams per row.
+- Landscape phone (height < 480 px): the dock stays one row of every team; each column stacks name, score and the 56 px steppers so six teams still fit side by side.
+- 320 px: each dock column holds name over score over steppers.
 
 ## What this app does not do
 

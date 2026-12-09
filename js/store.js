@@ -168,14 +168,21 @@ export function savePools(pools) {
 
 // ---------- game ----------
 
+export const MIN_TEAMS = 2;
+export const MAX_TEAMS = 6;
+
+/** A fresh team for slot `index` (1-based); the id doubles as the CSS hook. */
+export function newTeam(index) {
+  return { id: `team${index}`, name: format(strings.teamN, { n: index }), score: 0 };
+}
+
 export function defaultGame() {
   return {
     poolId: null,
     topicId: null,
     questionId: null,
     used: {},
-    scores: { team1: 0, team2: 0 },
-    names: { team1: strings.team1, team2: strings.team2 },
+    teams: [newTeam(1), newTeam(2)],
   };
 }
 
@@ -190,17 +197,45 @@ export function normalizeGame(raw) {
       if (typeof topicId === 'string' && count(value) > 0) game.used[topicId] = count(value);
     }
   }
-  if (isObject(raw.scores)) {
-    game.scores.team1 = Math.trunc(Number(raw.scores.team1)) || 0;
-    game.scores.team2 = Math.trunc(Number(raw.scores.team2)) || 0;
+  if (Array.isArray(raw.teams)) {
+    const teams = raw.teams.map(normalizeTeam).filter(Boolean).slice(0, MAX_TEAMS);
+    if (teams.length >= MIN_TEAMS) game.teams = teams;
+  } else if (isObject(raw.scores) || isObject(raw.names)) {
+    // Stored by an earlier version that knew exactly two teams.
+    const legacy = [1, 2].map((n) => normalizeTeam({
+      id: `team${n}`,
+      name: isObject(raw.names) ? raw.names[`team${n}`] : null,
+      score: isObject(raw.scores) ? raw.scores[`team${n}`] : 0,
+    }));
+    game.teams = legacy.filter(Boolean);
+    if (game.teams.length < MIN_TEAMS) game.teams = defaultGame().teams;
   }
-  if (isObject(raw.names)) {
-    const t1 = text(raw.names.team1, 40).trim();
-    const t2 = text(raw.names.team2, 40).trim();
-    if (t1) game.names.team1 = t1;
-    if (t2) game.names.team2 = t2;
-  }
+  ensureTeamIds(game.teams);
   return game;
+}
+
+function normalizeTeam(raw) {
+  if (!isObject(raw)) return null;
+  const id = text(raw.id, 20).trim();
+  const name = text(raw.name, 40).trim();
+  const score = Math.trunc(Number(raw.score)) || 0;
+  if (!name) return null;
+  return { id: /^team[1-9]$/.test(id) ? id : '', name, score };
+}
+
+/** Gives every team a unique `team<n>` id; a hand-edited storage may hold duplicates. */
+function ensureTeamIds(teams) {
+  const seen = new Set();
+  let next = 1;
+  for (const team of teams) {
+    let id = team.id;
+    if (!id || seen.has(id)) {
+      while (seen.has(`team${next}`)) next += 1;
+      id = `team${next}`;
+    }
+    team.id = id;
+    seen.add(id);
+  }
 }
 
 export function loadGame() {

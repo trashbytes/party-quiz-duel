@@ -20,9 +20,9 @@
   --step: 4px;
 
   --font: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  --type-question: clamp(28px, 5.2vw, 72px);
-  --type-title: clamp(22px, 2.6vw, 34px);
-  --type-tile: clamp(15px, 1.5vw, 21px);
+  --type-question: clamp(32px, 5vw, 76px);
+  --type-title: clamp(20px, 2.2vw, 30px);
+  --type-tile: clamp(19px, 1.9vw, 28px);
   --type-tile-meta: clamp(13px, 1.1vw, 15px);
   --type-body: 17px;
 
@@ -65,7 +65,6 @@ body {
   overflow-wrap: break-word;
 }
 
-/* Browser surfaces belong to the design too. */
 ::selection {
   background: var(--accent);
   color: var(--accent-ink);
@@ -159,7 +158,7 @@ h2 {
   overflow: hidden;
 }
 
-/* Screen bar */
+/* Screen bar: one line of orientation, never a second scoreboard. */
 .bar {
   display: flex;
   align-items: stretch;
@@ -172,43 +171,37 @@ h2 {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
   width: 100%;
-  padding: 8px max(12px, env(safe-area-inset-left)) 8px 12px;
+  min-height: 64px;
+  padding: 10px clamp(12px, 1.6vw, 24px);
   min-width: 0;
 }
 
 .bar__brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
 }
 
 .bar__mark {
   display: inline-grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   border-radius: var(--radius);
   background: var(--accent);
   color: var(--accent-ink);
   font-weight: 800;
-  font-size: 20px;
+  font-size: 21px;
   line-height: 1;
 }
 
 .bar__name {
   font-weight: 700;
-  font-size: 18px;
+  font-size: 19px;
   letter-spacing: -0.01em;
-}
-
-.bar__score {
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
-  font-weight: 700;
-  font-size: 15px;
   white-space: nowrap;
 }
 
@@ -219,7 +212,7 @@ h2 {
 .bar__title {
   font-size: var(--type-title);
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 1.12;
   letter-spacing: -0.02em;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -229,9 +222,22 @@ h2 {
 .bar__sub {
   color: var(--muted);
   font-size: 14px;
+  font-variant-numeric: tabular-nums;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.bar__menu {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  color: var(--muted);
+}
+
+.bar__menu .ico {
+  width: 20px;
+  height: 20px;
 }
 
 .bar__actions {
@@ -257,12 +263,24 @@ h2 {
 }
 
 .stage--page {
-  padding: clamp(12px, 2vw, 28px);
+  padding: clamp(14px, 1.8vw, 26px) clamp(14px, 1.8vw, 26px) 0;
+}
+
+.stage--page > .home,
+.stage--page > .editor,
+.stage--page > .pooleditor,
+.stage--page > .importpage {
+  padding-bottom: clamp(14px, 1.8vw, 26px);
 }
 
 .stage--page > * {
-  max-width: 980px;
+  max-width: 1100px;
   margin-inline: auto;
+}
+
+/* The board is the wall: no reading measure, it takes the full stage. */
+.stage--page > .boardwrap {
+  max-width: none;
 }
 
 .centered {
@@ -474,42 +492,31 @@ h2 {
 .home {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-}
-
-.list-label {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--line);
-  margin-top: 4px;
-}
-
-.list-label:first-child {
-  margin-top: 0;
+  gap: 20px;
 }
 
 .pool-list {
+  display: grid;
+  /* auto-fit, not auto-fill: one pool takes the whole width instead of leaving two
+     empty tracks beside it. */
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 10px;
+}
+
+.home__tools {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .pool {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas:
-    'head go'
-    'meta go';
   align-items: center;
   gap: 4px 16px;
-  width: 100%;
-  min-height: 96px;
-  padding: 18px 60px 18px 20px;
+  min-height: 132px;
+  padding: 22px 24px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);
@@ -517,119 +524,105 @@ h2 {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease),
-    transform var(--dur-fast) var(--ease);
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 
-.pool:hover {
+.pool:hover:not(:disabled) {
   background: var(--panel-2);
   border-color: var(--line-strong);
 }
 
-.pool:active {
-  transform: scale(0.995);
-  background: var(--panel-2);
+.pool:active:not(:disabled) {
+  background: #232326;
+}
+
+.pool__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pool__name {
+  font-size: clamp(19px, 1.8vw, 24px);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pool__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  grid-column: 1;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pool__dot {
+  color: var(--line-strong);
+}
+
+.pool__progress {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pool__go {
+  display: none;
 }
 
 .pool--current {
   border-color: var(--accent);
 }
 
+.pool--done {
+  background: var(--bg);
+}
+
 .pool--done .pool__name {
   color: var(--muted);
-}
-
-.pool__head {
-  grid-area: head;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  min-width: 0;
-}
-
-.pool__name {
-  font-size: clamp(19px, 2vw, 24px);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-.pool__meta {
-  grid-area: meta;
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
-}
-
-.pool__dot {
-  opacity: 0.6;
-}
-
-.pool__progress {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  align-self: center;
-  color: var(--muted);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-  display: none;
-}
-
-.pool__go {
-  position: absolute;
-  right: 18px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--muted);
-  display: grid;
-  place-items: center;
-}
-
-.pool__go .ico {
-  width: 24px;
-  height: 24px;
-  transform: rotate(180deg);
-}
-
-.pool:active .pool__go {
-  color: var(--accent);
 }
 
 .tag {
   display: inline-flex;
   align-items: center;
-  padding: 3px 8px;
+  height: 22px;
+  padding: 0 7px;
   border-radius: var(--radius);
-  font-size: 12px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .tag--live {
-  background: var(--accent-soft);
-  color: var(--accent);
-  border: 1px solid rgba(255, 102, 0, 0.4);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
-/* Shelf rows: editor and import */
 .shelf {
   display: grid;
+  gap: 10px;
   grid-template-columns: 1fr;
-  gap: 8px;
 }
 
 .shelf__item {
   display: flex;
   align-items: center;
   gap: 14px;
-  width: 100%;
-  min-height: 64px;
-  padding: 12px 18px;
+  min-height: 72px;
+  padding: 12px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: transparent;
@@ -637,8 +630,7 @@ h2 {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease),
-    transform var(--dur-fast) var(--ease);
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 
 .shelf__item:hover {
@@ -646,17 +638,11 @@ h2 {
   border-color: var(--line-strong);
 }
 
-.shelf__item:active {
-  transform: scale(0.995);
-  background: var(--panel-2);
-}
-
 .shelf__icon {
   display: grid;
   place-items: center;
   width: 40px;
   height: 40px;
-  flex: none;
   border-radius: var(--radius);
   background: var(--panel-2);
   color: var(--accent);
@@ -684,7 +670,7 @@ h2 {
 .boardwrap {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .notice {
@@ -703,9 +689,11 @@ h2 {
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Every tile is its own panel: no shared canvas, so an incomplete last row simply ends.
+   There is no phantom cell to clip away and nothing to measure after paint. */
 .board {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -715,8 +703,9 @@ h2 {
   flex-direction: column;
   justify-content: space-between;
   gap: 14px;
-  min-height: 132px;
-  padding: 16px 16px 14px;
+  min-width: 0;
+  min-height: 130px;
+  padding: 18px 18px 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);
@@ -724,78 +713,24 @@ h2 {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease),
-    transform var(--dur-fast) var(--ease);
+  transition: background-color var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 
-/* Board tiles are the board's own canvas: one tint, hairline rules between cells,
-   and a quieter tint for exhausted cells instead of a full border each. The leftover
-   cell below a short last row is covered by an opaque overlay, so the orphan column
-   never shows and nothing appears clickable there. */
-.board .tile {
-  border: 0;
-  border-radius: 0;
-  min-width: 0;
-  margin: 0;
+.tile:hover:not(:disabled) {
+  background: var(--panel-2);
+  border-color: var(--line-strong);
 }
 
-.board:not([hidden]) {
-  gap: 0;
-  position: relative;
+.tile:active:not(:disabled) {
+  background: #232326;
 }
 
-/* An incomplete last row leaves no empty cell: the view measures the real cell size
-   after layout and clips the leftover columns and rows away (see fitBoard in board.js),
-   so no phantom target is drawn. */
-.board {
-  clip-path: inset(0 var(--clip-r, 0px) 0 0);
-}
-
-/* Rules between tiles only: no column before the first, no line above the first row.
-   The column count is written out per breakpoint — a var() inside :nth-child() makes a
-   browser drop the rest of the sheet. The board's --cols/--rows/--leftover/--count
-   custom properties are set by the view so the clip-path knows the real shape. */
-.board .tile:not(:disabled) {
-  background: var(--accent-soft);
-}
-
-.board .tile:hover:not(:disabled) {
-  background: rgba(255, 102, 0, 0.2);
-}
-
-.board .tile:active:not(:disabled) {
-  transform: none;
-  background: rgba(255, 102, 0, 0.3);
-}
-
-@media (max-width: 639px) {
-  .board .tile:not(:nth-child(2n + 1)) { border-left: 1px solid var(--line); }
-  .board .tile:nth-child(n + 3) { border-top: 1px solid var(--line); }
-}
-
-@media (min-width: 640px) and (max-width: 1023px) {
-  .board .tile:not(:nth-child(3n + 1)) { border-left: 1px solid var(--line); }
-  .board .tile:nth-child(n + 4) { border-top: 1px solid var(--line); }
-}
-
-@media (min-width: 1024px) and (max-width: 1439px) {
-  .board .tile:not(:nth-child(4n + 1)) { border-left: 1px solid var(--line); }
-  .board .tile:nth-child(n + 5) { border-top: 1px solid var(--line); }
-}
-
-@media (min-width: 1440px) {
-  .board .tile:not(:nth-child(4n + 1)) { border-left: 1px solid var(--line); }
-  .board .tile:nth-child(n + 5) { border-top: 1px solid var(--line); }
-}
 .tile__name {
   font-size: var(--type-tile);
   font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
+  line-height: 1.14;
+  letter-spacing: -0.02em;
   text-wrap: balance;
-}
-
-.tile:not(:disabled) .tile__name {
   color: var(--ink);
 }
 
@@ -809,6 +744,24 @@ h2 {
   font-variant-numeric: tabular-nums;
 }
 
+/* Signature: one tick per question, filled as the room works through the topic. */
+.tile__ticks {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 14px;
+}
+
+.tick {
+  width: 5px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.34);
+}
+
+.tick--on {
+  background: var(--accent);
+}
+
 .tile__count {
   display: inline-flex;
   align-items: baseline;
@@ -819,13 +772,6 @@ h2 {
 .tile__used {
   color: var(--ink);
   font-weight: 700;
-}
-
-.tile--done .tile__used,
-.tile--empty .tile__used {
-  color: var(--danger);
-  text-decoration: line-through;
-  text-decoration-thickness: 2px;
 }
 
 .tile__slash,
@@ -848,10 +794,22 @@ h2 {
 .tile--done,
 .tile--empty {
   background: var(--bg);
+  border-color: var(--line);
   cursor: not-allowed;
 }
 
-.tile:disabled .tile__name {
+.tile--done .tick--on,
+.tile--empty .tick--on {
+  background: var(--danger);
+}
+
+.tile--done .tile__used,
+.tile--empty .tile__used {
+  color: var(--danger);
+}
+
+.tile--done .tile__name,
+.tile--empty .tile__name {
   color: var(--muted);
   text-decoration: line-through;
   text-decoration-thickness: 1px;
@@ -859,10 +817,8 @@ h2 {
 }
 
 .board__done {
-  padding-top: 14px;
-  color: var(--ink);
+  color: var(--muted);
   font-size: 15px;
-  font-weight: 600;
 }
 
 /* ---------- empty / centered ---------- */
@@ -928,7 +884,7 @@ h2 {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px 16px;
-  padding: 14px clamp(16px, 2.4vw, 32px);
+  padding: 14px clamp(18px, 2.6vw, 36px);
   border-bottom: 1px solid var(--line);
   color: var(--muted);
   font-size: clamp(13px, 1.1vw, 15px);
@@ -936,103 +892,109 @@ h2 {
 }
 
 .card__step {
-  color: var(--ink);
+  color: var(--accent);
   font-weight: 700;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .card__text {
   display: flex;
-  align-items: center;
-  justify-content: center;
+  /* Start-aligned, with auto margins on the text: a block that fits is centred, a block
+     taller than the card starts at its first line and scrolls down. Centring here instead
+     pushed the opening lines above the scroll range, so the room read a question
+     beginning mid-sentence with no way back. */
+  align-items: flex-start;
+  justify-content: flex-start;
   min-height: 0;
-  padding: clamp(20px, 3vw, 48px) clamp(16px, 4vw, 64px);
+  padding: clamp(24px, 3.4vw, 56px) clamp(20px, 4.4vw, 72px);
   overflow-y: auto;
-  text-align: center;
 }
 
 .card__question {
+  margin-block: auto;
   font-size: var(--type-question);
   font-weight: 700;
-  line-height: 1.18;
-  letter-spacing: -0.02em;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
   text-wrap: balance;
-  max-width: 22ch;
-  margin-inline: auto;
+  max-width: 26ch;
 }
 
 .card__answerblock {
+  margin-block: auto;
   display: flex;
   flex-direction: column;
-  gap: clamp(8px, 1.4vw, 18px);
-  max-width: 26ch;
-  margin-inline: auto;
+  gap: clamp(10px, 1.4vw, 18px);
+  /* No ch width here: it would be measured in body type (17 px) and cut the answer to
+     a quarter of its size, breaking words mid-syllable. The measure belongs on the
+     answer itself, where ch is the display size. */
+  max-width: 100%;
 }
 
 .card__label {
-  color: var(--accent);
+  color: var(--muted);
   font-size: clamp(13px, 1.2vw, 16px);
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
 .card__answer {
+  max-width: 26ch;
   font-size: var(--type-question);
   font-weight: 700;
-  line-height: 1.18;
-  letter-spacing: -0.02em;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
   white-space: pre-line;
   text-wrap: balance;
+  color: var(--accent);
+}
+
+.card--answer .card__text {
+  background: var(--accent-soft);
 }
 
 .card__foot {
   display: flex;
   justify-content: center;
-  padding: clamp(12px, 2vw, 24px);
+  padding: clamp(12px, 2vw, 22px) clamp(18px, 2.6vw, 36px);
   border-top: 1px solid var(--line);
 }
 
 .btn--action {
-  min-width: min(100%, 420px);
+  min-width: min(100%, 560px);
   min-height: 68px;
   font-size: clamp(18px, 1.8vw, 22px);
   letter-spacing: 0.01em;
 }
 
-/* ---------- score bar ---------- */
+/* ---------- score dock ---------- */
 
 .scorebar {
-  --share: 50%;
+  --teams: 2;
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: repeat(var(--teams), minmax(0, 1fr)) auto;
   align-items: stretch;
-  /* Height comes from the content, never from the viewport: a vh cap clipped the
-     steppers on every desktop size (the bar needed 329 px at 900 px height but was
-     capped at 34vh = 306 px). min-height only sets the floor for a short bar. */
-  min-height: 132px;
+  /* 1 px gaps over the line colour draw every separator; the dock then works for any
+     number of teams without a border rule per position. Height stays content-driven:
+     a vh cap clipped the steppers on every desktop size. */
+  gap: 1px;
+  min-height: 104px;
   border-top: 1px solid var(--line);
-  background: var(--panel);
+  background: var(--line);
   padding-bottom: env(safe-area-inset-bottom);
-}
-
-.scorebar__spine {
-  display: none;
 }
 
 .team {
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: center;
   min-width: 0;
-  padding: 12px clamp(12px, 1.8vw, 28px);
-}
-
-.team + .team {
-  border-left: 1px solid var(--line);
+  background: var(--panel);
+  padding: 12px clamp(10px, 1.4vw, 22px) 16px;
 }
 
 /* The share of the combined score, drawn as a hairline under each half. */
@@ -1041,36 +1003,47 @@ h2 {
   position: absolute;
   bottom: 0;
   left: 0;
-  height: 2px;
+  height: 3px;
   width: calc(var(--share));
   background: var(--accent);
-  opacity: 0.7;
-}
-
-.team--team2::after {
-  left: auto;
-  right: 0;
-  width: calc(100% - var(--share));
-  background: var(--ink);
+  opacity: 0.8;
 }
 
 .team__read {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  flex: 1 1 auto;
   gap: 2px;
-  /* No min-height: 100% here — it forced the row taller than the bar's own cap, which is
-     what pushed the steppers past the viewport edge. The grid row already stretches. */
+  min-width: 0;
+}
+
+.team__pair {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
 
 .team__id {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
   min-width: 0;
+  flex: 1 1 auto;
+}
+
+.team__crown {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  color: var(--accent);
+  vertical-align: -1px;
+}
+
+.team__crown .ico {
+  width: 13px;
+  height: 13px;
 }
 
 .team__share {
@@ -1091,12 +1064,13 @@ h2 {
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: clamp(14px, 1.3vw, 17px);
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   text-align: left;
   cursor: pointer;
+  width: fit-content;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1130,20 +1104,20 @@ h2 {
   appearance: none;
   -webkit-appearance: none;
   border: 0;
-  padding: 0;
+  min-width: 44px;
+  padding: 0 4px;
   background: none;
   color: var(--ink);
   font: inherit;
-  text-align: left;
+  text-align: right;
   cursor: pointer;
   min-height: 44px;
   touch-action: manipulation;
 }
+
 .team__score {
   display: block;
-  /* Was 6.4vh: the digits then grew and shrank with the window *height* while the rest of
-     the bar kept its size, so a resize reflowed the whole bar. Sized from the bar instead. */
-  font-size: clamp(30px, 3.2rem, 56px);
+  font-size: clamp(40px, 4vw, 56px);
   line-height: 1;
   font-weight: 700;
   letter-spacing: -0.04em;
@@ -1159,18 +1133,38 @@ h2 {
   display: flex;
   gap: 8px;
   align-items: center;
+  flex: none;
 }
 
 .btn--score {
-  width: 64px;
-  height: 64px;
-  min-width: 64px;
-  min-height: 64px;
+  width: 56px;
+  height: 56px;
+  min-width: 56px;
+  min-height: 56px;
   padding: 0;
   border-radius: var(--radius-score);
   border: 1px solid var(--line);
   background: var(--panel-2);
   color: var(--ink);
+}
+
+/* Five and six teams: same two lines per team, only the figures get smaller, so the
+   dock keeps its height while the columns stay wide enough for two 56 px steppers. */
+@media (min-width: 640px) {
+  .scorebar[data-teams='5'] .team,
+  .scorebar[data-teams='6'] .team {
+    padding-inline: 12px;
+  }
+
+  .scorebar[data-teams='5'] .team__score,
+  .scorebar[data-teams='6'] .team__score {
+    font-size: clamp(26px, 2.2vw, 38px);
+  }
+
+  .scorebar[data-teams='5'] .team__pair,
+  .scorebar[data-teams='6'] .team__pair {
+    gap: 4px;
+  }
 }
 
 .btn--score .ico {
@@ -1199,28 +1193,6 @@ h2 {
   border-color: var(--danger);
 }
 
-.scorebar__menu {
-  align-self: center;
-  margin-inline: 4px 12px;
-  min-width: 56px;
-  min-height: 56px;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 12px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.scorebar__menu .ico {
-  width: 18px;
-  height: 18px;
-}
-
-.scorebar__menu .btn__label {
-  font-size: 11px;
-}
-
 /* ---------- sheet ---------- */
 
 .sheet-root:empty {
@@ -1230,26 +1202,26 @@ h2 {
 .sheet-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 20;
+  z-index: 30;
   background: rgba(0, 0, 0, 0.6);
   animation: fade-in var(--dur) var(--ease);
 }
 
 .sheet {
   position: fixed;
-  z-index: 21;
-  right: 12px;
-  bottom: calc(12px + env(safe-area-inset-bottom));
-  width: min(420px, calc(100vw - 24px));
-  max-height: min(70vh, 640px);
+  z-index: 31;
+  right: clamp(10px, 2vw, 24px);
+  bottom: calc(clamp(10px, 2vw, 24px) + env(safe-area-inset-bottom));
+  width: min(420px, calc(100vw - 20px));
+  max-height: min(70vh, 560px);
   display: flex;
   flex-direction: column;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius);
   background: var(--panel);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
-  animation: sheet-in var(--dur) var(--ease);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5);
   overflow: hidden;
+  animation: sheet-in var(--dur) var(--ease);
 }
 
 @keyframes fade-in {
@@ -1272,47 +1244,85 @@ h2 {
 }
 
 .sheet__title {
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .sheet__body {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
   padding: 8px;
   overflow-y: auto;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .menu__names {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 12px;
-  border-top: 1px solid var(--line);
+  padding: 10px 12px 14px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
 }
 
 .menu__names[hidden] {
   display: none;
 }
 
+.menu__head {
+  padding: 14px 12px 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.menu__teams {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 4px 6px;
+}
+
+.menu__team {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.menu__team .field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.menu__team .confirm {
+  flex: 1 1 100%;
+}
+
 /* ---------- toast ---------- */
 
 .toast-root {
   position: fixed;
-  z-index: 30;
   left: 50%;
-  top: 12px;
   transform: translateX(-50%);
-  width: min(560px, calc(100vw - 24px));
-  pointer-events: none;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 40;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  width: min(520px, calc(100vw - 24px));
+  pointer-events: none;
 }
 
 .toast {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
   padding: 12px 16px;
   border: 1px solid var(--line-strong);
@@ -1321,26 +1331,32 @@ h2 {
   color: var(--ink);
   font-size: 15px;
   font-weight: 600;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   animation: toast-in var(--dur) var(--ease);
 }
 
-.toast--error {
-  border-color: rgba(238, 72, 30, 0.6);
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .toast--ok {
   border-color: rgba(31, 187, 57, 0.55);
 }
 
-.toast__mark {
-  color: var(--danger);
-  display: inline-flex;
+.toast--error {
+  border-color: rgba(238, 72, 30, 0.7);
 }
 
-@keyframes toast-in {
-  from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: translateY(0); }
+.toast__mark {
+  display: grid;
+  place-items: center;
+  color: var(--danger);
+}
+
+.toast__mark .ico {
+  width: 20px;
+  height: 20px;
 }
 
 /* ---------- editor ---------- */
@@ -1360,9 +1376,9 @@ h2 {
 }
 
 .section-head {
-  font-size: 16px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -1409,7 +1425,7 @@ h2 {
   gap: 2px;
   flex: 1 1 auto;
   min-width: 0;
-  min-height: 64px;
+  min-height: 68px;
   padding: 10px 16px;
   border: 0;
   background: transparent;
@@ -1434,7 +1450,7 @@ button.row__main:active {
 }
 
 .row__name {
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1483,7 +1499,6 @@ button.row__main:active {
   margin-top: 0;
 }
 
-/* Space above the block, not below it: the note belongs to the panel it introduces. */
 .importpage .import {
   margin-top: 18px;
 }
@@ -1497,15 +1512,6 @@ button.row__main:active {
   border-radius: var(--radius);
   background: var(--panel);
   transition: border-color var(--dur) var(--ease);
-}
-
-.import .section-head {
-  margin-top: 0;
-}
-
-/* No heading inside the panel any more: the screen title provides it. */
-.import {
-  padding-top: 14px;
 }
 
 .import__row {
@@ -1557,12 +1563,11 @@ button.row__main:active {
 }
 
 /* Flat topic block: a title line with its actions, then the questions directly below it.
-   There is no collapsed state any more, so no chevron and no toggle button. */
+   There is no collapsed state, so no chevron and no toggle button. */
 .topic__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  /* Wraps instead of overflowing: on a phone the action row drops under the title. */
   flex-wrap: wrap;
   gap: 8px 12px;
   min-width: 0;
@@ -1605,14 +1610,12 @@ button.row__main:active {
   margin-left: auto;
 }
 
-/* The label buttons on a topic row are compact but still finger-sized. */
 .topic__tools .btn--sm {
   min-height: 44px;
   padding-inline: 12px;
   font-size: 14px;
 }
 
-/* A hairline that separates "edit this topic" from "delete this topic". */
 .topic__toolgap {
   width: 1px;
   height: 24px;
@@ -1620,8 +1623,6 @@ button.row__main:active {
   background: var(--line);
 }
 
-/* Very narrow: the words shrink to their stems so five controls still fit one line. The
-   accessible name stays the full text (aria-label), only the visual label is shortened. */
 @media (max-width: 380px) {
   .topic__tools .btn[data-short] .btn__label {
     display: none;
@@ -1632,8 +1633,6 @@ button.row__main:active {
   }
 }
 
-/* Narrow screens: the title takes its own line and the actions share one row underneath,
-   so the delete never ends up stranded alone above a question row. */
 @media (max-width: 720px) {
   .topic__head {
     padding: 10px 10px 10px 14px;
@@ -1646,7 +1645,6 @@ button.row__main:active {
     margin-left: 0;
     justify-content: flex-start;
     gap: 4px;
-    /* Five controls have to fit one 320 px line together: shrink the fixed bits. */
     flex-wrap: nowrap;
   }
   .topic__tools .btn--sm {
@@ -1746,30 +1744,23 @@ button.row__main:active {
   grid-column: 1 / -1;
 }
 
-/* ---------- responsive: board columns and score bar per DESIGN.md ---------- */
+/* ---------- responsive ---------- */
 
 @media (min-width: 640px) {
   .shelf {
     grid-template-columns: 1fr 1fr;
   }
-}
-
-@media (min-width: 640px) and (max-width: 1023px) {
   .board {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    --cols: 3;
-  }
-  /* No vh cap here either: it clipped the steppers on any tablet-width window shorter
-     than ~900 px, and it is what made the bar jump between two sizes on resize. */
-  .scorebar {
-    min-height: 132px;
   }
 }
 
 @media (min-width: 1024px) {
   .board {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    --cols: 4;
+  }
+  .tile {
+    min-height: 150px;
   }
   .tile__meta {
     flex-wrap: nowrap;
@@ -1777,136 +1768,55 @@ button.row__main:active {
   }
 }
 
-@media (min-width: 1440px) {
-  .stage--page > * {
-    max-width: 1180px;
-  }
+@media (min-width: 1600px) {
   .tile {
-    min-height: 150px;
+    min-height: 170px;
   }
 }
 
-/* Phone portrait: 2 columns, compact strip, 56 px score buttons. */
+/* Phone portrait: two columns; the dock puts the name over score and steppers. */
 @media (max-width: 639px) {
   .board {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    --cols: 2;
   }
   .tile {
-    min-height: 104px;
-    padding: 12px 12px 10px;
+    min-height: 116px;
+    padding: 14px 14px 12px;
+  }
+  .tile__name {
+    font-size: 19px;
   }
   .tile__meta {
-    flex-wrap: wrap;
+    gap: 4px 8px;
   }
+  .tile__ticks {
+    height: 12px;
+    gap: 2px;
+  }
+  .tick {
+    width: 4px;
+    height: 12px;
+  }
+  /* Two teams per row, so four or six teams still read on a phone. */
   .scorebar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
     min-height: 0;
-    max-height: none;
   }
   .team {
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: space-between;
-    gap: 2px;
-    padding: 8px 10px;
-  }
-  .team__read {
-    flex: 1 1 auto;
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    min-height: 0;
-    min-width: 0;
+    padding: 4px 10px 10px;
   }
   .team__share {
     display: none;
   }
-  .team__id {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
   .team__name {
-    min-height: 44px;
-    max-width: 100%;
-    padding: 0 4px 0 0;
-    font-size: 12px;
+    font-size: 11px;
     line-height: 44px;
-  }
-  .team__value {
-    flex: 0 0 auto;
     min-height: 44px;
-    min-width: 44px;
-    text-align: right;
-  }
-  .team__score {
-    font-size: clamp(26px, 8vw, 38px);
-  }
-  .team__steppers {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .btn--score {
-    width: 100%;
-    height: 56px;
-    min-width: 56px;
-    min-height: 56px;
-  }
-  .btn--score .ico {
-    width: 24px;
-    height: 24px;
-  }
-  .scorebar {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 52px;
-  }
-  .scorebar__menu {
-    min-width: 52px;
-    min-height: 56px;
-    margin-inline: 0 6px;
     padding: 0;
   }
-  .scorebar__menu .btn__label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-  .bar__name,
-  .bar__score {
-    display: none;
-  }
-  .bar__inner {
-    gap: 8px;
-  }
-  .team__name {
-    font-size: 12px;
-  }
-  .row__tools {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-}
-
-/* Landscape phone: the score bar is one slim row. Guarded by width as well, because the
-   height-only query also fired on a wide desktop window that had merely been made short —
-   that is what produced the compressed, wrong-looking bar in a small browser window. */
-@media (max-height: 480px) and (orientation: landscape) and (max-width: 959px) {
-  .scorebar {
-    min-height: 96px;
-  }
-  .team {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    padding: 4px 12px;
-  }
-  .team__read {
-    flex-direction: row;
-    align-items: center;
-    gap: 14px;
+  .team__pair {
+    gap: 6px;
   }
   .team__score {
     font-size: 30px;
@@ -1917,20 +1827,73 @@ button.row__main:active {
     min-width: 56px;
     min-height: 56px;
   }
-  .scorebar__menu {
+  .btn--score .ico {
+    width: 24px;
+    height: 24px;
+  }
+  /* The pool name needs the room: the back word goes, the chevron stays. */
+  .btn--back .btn__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* Landscape phone: one row of every team, each column stacked (name / score / steppers)
+   so six teams still fit side by side without shrinking the 56 px buttons. */
+@media (max-height: 480px) and (orientation: landscape) and (max-width: 959px) {
+  .scorebar {
+    grid-template-columns: repeat(var(--teams), minmax(0, 1fr));
+    gap: 1px;
+    min-height: 0;
+  }
+  .team {
+    padding: 6px 10px 10px;
+  }
+  .team__share {
+    display: none;
+  }
+  .team__name {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    line-height: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  .team__pair {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .team__steppers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    width: 100%;
+  }
+  .team__score {
+    font-size: 28px;
+  }
+  .btn--score {
+    width: 56px;
+    height: 56px;
     min-width: 56px;
     min-height: 56px;
   }
   .bar__inner {
+    min-height: 52px;
     padding-block: 4px;
   }
   .bar__mark {
-    width: 28px;
-    height: 28px;
-    font-size: 17px;
+    width: 30px;
+    height: 30px;
+    font-size: 18px;
   }
   .stage--page {
-    padding: 12px;
+    padding: 10px;
   }
   .card__question,
   .card__answer {
@@ -1943,19 +1906,17 @@ button.row__main:active {
 
 /* Very narrow: 320 px */
 @media (max-width: 380px) {
-  .bar__score {
-    display: none;
+  /* At 320 px even two columns are tight: the steppers take their own line. */
+  .team__pair {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+  .team__steppers {
+    justify-content: space-between;
   }
   .tile__unit {
     display: none;
-  }
-  .btn--back .btn__label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
   }
   .card__question,
   .card__answer {

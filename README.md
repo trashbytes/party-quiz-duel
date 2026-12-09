@@ -1,6 +1,6 @@
 # Party-Quiz-Duel
 
-A browser quiz board for a live quiz evening with two teams. It replaces an old Electron
+A browser quiz board for a live quiz evening with two to six teams. It replaces an old Electron
 desktop app, keeps that app's flow, and adds an editor for own questions, JSON import/export
 and browser-side persistence.
 

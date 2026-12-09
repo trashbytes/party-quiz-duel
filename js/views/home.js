@@ -19,16 +19,20 @@ export function renderHome() {
     ]));
   }
 
-  const shelf = el('nav', { class: 'shelf', 'aria-label': strings.appName }, [
+  const shelf = el('nav', { class: 'shelf', 'aria-label': strings.toolsHead }, [
     shelfItem('edit', strings.openEditor, strings.openEditorHint, () => navigate('#/editor')),
     shelfItem('upload', strings.openImport, strings.openImportHint, () => navigate('#/import')),
+  ]);
+  const tools = el('section', { class: 'home__tools' }, [
+    el('h2', { class: 'section-head', text: strings.toolsHead }),
+    shelf,
   ]);
 
   return {
     title: strings.homeTitle,
     subtitle: pools.length ? strings.homeIntro : null,
     layout: 'page',
-    body: el('div', { class: 'home' }, [list, shelf]),
+    body: el('div', { class: 'home' }, [list, tools]),
   };
 }
 
@@ -56,8 +60,7 @@ function poolCard(pool) {
   const progress = questions > 0
     ? el('span', { class: 'pool__progress', 'aria-hidden': 'true' }, `${num(used)} / ${num(questions)}`)
     : null;
-  const chevron = el('span', { class: 'pool__go', 'aria-hidden': 'true', html: icon('back') });
-  button.append(head, meta, progress, chevron);
+  button.append(head, meta, progress);
   if (done) button.classList.add('pool--done');
   if (current) button.classList.add('pool--current');
 

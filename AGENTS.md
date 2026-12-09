@@ -25,8 +25,13 @@ Storage (all reads pass a normalizing validator, all writes are caught, both deg
 | Key | Contents |
 |---|---|
 | `partyquizduel.pools` | own pools only (`custom: true`) |
-| `partyquizduel.game` | `{ poolId, topicId, questionId, used: { [topicId]: n }, scores, names }` |
+| `partyquizduel.game` | `{ poolId, topicId, questionId, used: { [topicId]: n }, teams: [{ id, name, score }] }` |
 | `partyquizduel.ui` | `{ lastPoolId }` — convenience only |
+
+`teams` holds **two to six** entries; `id` is `team<n>` and doubles as the CSS hook
+(`.team--team<n>`). A stored `{ scores, names }` pair from an older version is migrated on
+read. Adding a team takes the first free slot, removing one is refused below two, and a
+team's score uses the same shared `--share` hairline as everyone else.
 
 `used[topicId]` is a **count**, not a set: questions are asked in authored order and the next
 question is the first one not yet counted. A question is counted the moment its card is shown.
@@ -60,16 +65,18 @@ the file's order.
   uses `toast()`; multi-option actions use `openSheet()`.
 - Every tappable element is a real `<button>` or form field, at least 44 px (score `−`/`+` at
   least 56 px), `touch-action: manipulation`, no hover-only affordance, no right-click
-  semantics. The score bar is present on every screen.
+  semantics. The score dock is present on every screen and carries the standing only: the
+  menu lives in the screen bar, the leading team is marked with a small crown on its name.
 - CSS is one file (`css/app.css`) built on the tokens in `DESIGN.md`. Breakpoints: ≥1024 px
-  4-column board, 640–1023 px 3 columns, <640 px 2 columns with a compact score bar,
-  landscape phone (height <480 px) a slim bar.
+  4-column board, 640–1023 px 3 columns, <640 px 2 columns. The dock is one column per team
+  on desktop and stays one row of teams on a landscape phone; below 640 px it wraps two teams
+  per row.
 
 ## Verify in a real browser
 
 ```bash
 node --check js/app.js          # and every other module
-node scripts/smoke.mjs          # 57 assertions, headless Chromium over CDP
+node scripts/smoke.mjs          # 92 assertions, headless Chromium over CDP
 ```
 
 `scripts/smoke.mjs` starts its own static server, finds Chromium under `~/.cache/ms-playwright`,
@@ -104,12 +111,17 @@ Two traps this suite was extended for, keep both:
 - **Short-window rules need a width guard.** The landscape-phone block keyed only on
   `max-height: 480px`, so a desktop window dragged short got the compressed phone bar. It is
   now `and (max-width: 959px)`.
-- **The board is measured after it is attached.** `fitBoard` clips the empty cells of an
-  incomplete last row; calling it inside `renderBoard` measured a detached element (all
-  zeros), so the phantom cell only disappeared after the first resize. `attachBoards()` runs
-  from `paint()` after the tree is in the document. The resize re-fit uses a
-  **ResizeObserver**, not `requestAnimationFrame`: rAF is throttled to zero in a hidden tab,
-  so a background-tab resize was never applied. A `visibilitychange` pass covers the return.
+- **A board tile is its own panel, never a cell of a shared canvas.** The board used to draw
+  one tinted sheet with hairline rules between cells and then measured a cell after paint to
+  `clip-path` the leftover columns away — with 13 topics at 1440 px that clipped three of
+  four columns, so nine topics were invisible. The grid now has a gap and every tile its own
+  border, so an incomplete last row simply ends. Do not reintroduce a measured clip, a
+  `--cols`/`--clip-r` pair, a `fitBoard`/`attachBoards` pass or a ResizeObserver for the
+  board: nothing about the board is measured any more, and the suite asserts exactly that.
+- **The dock is a grid of `--teams` columns plus one gap over the line colour.** Five and six
+  teams shrink the figures and tighten the padding; the steppers never go below 56 px, so a
+  column stacks score and steppers when it is narrow (320 px, landscape phone). The name
+  button hugs its text: a full-width invisible target turned a resting thumb into a rename.
 - The touch-target check originally ran only at 1280 px, so a 28 px team-name target at 390 px
   shipped once. Any new score-bar rule must keep name and score at ≥44 px and the `−`/`+` at
   ≥56 px in the compact phone layout.

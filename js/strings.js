@@ -21,6 +21,7 @@ export const strings = {
   topicsMany: '{n} Themen',
   questionsOne: '1 Frage',
   questionsMany: '{n} Fragen',
+  toolsHead: 'Werkzeuge',
   openEditor: 'Editor',
   openEditorHint: 'Eigene Pools anlegen und bearbeiten',
   openImport: 'Importieren',
@@ -33,7 +34,6 @@ export const strings = {
   // Board
   boardTitle: 'Themen',
   exhausted: 'Aufgebraucht',
-  countOf: '{used} / {total} Fragen',
   noQuestions: 'Keine Fragen — nicht spielbar',
   boardDone: 'Alle Themen dieses Pools sind durchgespielt.',
 
@@ -45,18 +45,22 @@ export const strings = {
   answerLabel: 'Antwort',
 
   // Score bar
-  team1: 'Team 1',
-  team2: 'Team 2',
+  teamN: 'Team {n}',
   scoreMinus: 'Punkt abziehen',
   scorePlus: 'Punkt dazu',
   scoreMenu: 'Menü',
+  leadingTeam: 'Führend',
   menuTitle: 'Menü',
   resetScores: 'Punkte zurücksetzen',
   resetGame: 'Spiel zurücksetzen',
   editTeamNames: 'Teamnamen bearbeiten',
   teamNameLabel: 'Teamname',
-  renameTeam1: 'Name Team 1',
-  renameTeam2: 'Name Team 2',
+  teamsHead: 'Teams',
+  addTeam: 'Team hinzufügen',
+  removeTeam: 'Team entfernen',
+  removeTeamConfirm: 'Team „{name}“ entfernen? Die Punkte gehen verloren.',
+  teamLimit: 'Mehr als {n} Teams gleichzeitig gehen nicht.',
+  teamMin: 'Mindestens {n} Teams bleiben stehen.',
   gameReset: 'Spiel zurückgesetzt — alle Fragen sind wieder frei.',
   scoresReset: 'Punkte zurückgesetzt.',
 

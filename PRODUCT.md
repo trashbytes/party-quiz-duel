@@ -15,7 +15,7 @@ Vanilla JavaScript with native ES modules and plain CSS, no build step and no bu
 Two groups, both present at the same time and at the same screen:
 
 - **The host**: runs the quiz evening. Sits at a laptop connected to a TV or projector, or holds a tablet. Drives the whole session: picks a pool, opens a topic, reads the question aloud, reveals the answer, awards or deducts points.
-- **The players**: a room of people split into exactly two teams. They watch the shared screen and shout answers. They do not touch the device.
+- **The players**: a room of people split into two to six teams. They watch the shared screen and shout answers. They do not touch the device.
 
 The user also prepares quizzes alone beforehand: he writes his own questions in the editor, or imports a question set he received as a JSON file.
 

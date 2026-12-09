@@ -16,6 +16,7 @@ const labels = {
   plusBox: 'Hinzufügen',
   check: 'Fertig',
   warning: 'Achtung',
+  crown: 'Führend',
 };
 
 const paths = {
@@ -34,6 +35,7 @@ const paths = {
   plusBox: '<path d="M5 5h14v14H5zM12 9v6M9 12h6"/>',
   check: '<path d="m5 12 5 5L19 7"/>',
   warning: '<path d="M12 4 3 20h18L12 4ZM12 10v5M12 18h.01"/>',
+  crown: '<path d="m4 8 4 4 4-6 4 6 4-4-1.6 9H5.6L4 8Z"/>',
 };
 
 const ICONS = {};

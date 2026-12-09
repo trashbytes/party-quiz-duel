@@ -4,7 +4,7 @@ import { strings } from './strings.js';
 import { icon } from './icons.js';
 import * as store from './store.js';
 import { renderHome } from './views/home.js';
-import { renderBoard, attachBoards } from './views/board.js';
+import { renderBoard } from './views/board.js';
 import { renderCard } from './views/card.js';
 import { renderEditor } from './views/editor.js';
 import { renderPoolEditor } from './views/pool-editor.js';
@@ -331,11 +331,10 @@ function paint(descriptor) {
       onClick: () => { location.hash = descriptor.backTo; },
     }));
   } else {
-    const score = state.game.scores;
+    // The standing lives in the dock alone; a second score line here only competed with it.
     head.append(el('span', { class: 'bar__brand' }, [
       el('span', { class: 'bar__mark', text: '?' }),
       el('span', { class: 'bar__name', text: strings.appName }),
-      el('span', { class: 'bar__score', 'aria-hidden': 'true', text: `${num(score.team1)} : ${num(score.team2)}` }),
     ]));
   }
   const titleWrap = el('div', { class: 'bar__titles' }, [
@@ -345,6 +344,10 @@ function paint(descriptor) {
   head.append(titleWrap);
   const actions = el('div', { class: 'bar__actions' });
   for (const action of descriptor.actions || []) actions.append(action);
+  // The menu lives in the bar, not in the score dock: the dock carries the standing only.
+  actions.append(iconButton('menu', strings.scoreMenu, {
+    className: 'btn--ghost bar__menu', dataset: { menu: 'true' }, onClick: openMenu,
+  }));
   head.append(actions);
   header.append(head);
 
@@ -357,10 +360,6 @@ function paint(descriptor) {
   }
 
   renderScoreBar();
-  // Boards measure their cells here, after the tree is in the document. Inside renderBoard
-  // the board is still detached, so every measurement came back as zero and the leftover
-  // last-row cells were never clipped until the first resize.
-  attachBoards();
   document.body.dataset.screen = state.route.name;
   // A long topic name that was cut off in the bar stays reachable in full.
   if (descriptor.title) header.setAttribute('title', descriptor.title);
@@ -375,70 +374,104 @@ export const shell = { header, main, footer };
 
 // ---------- score bar ----------
 
+/** Two to six teams share the dock; the column count is the only thing the layout needs. */
 function renderScoreBar() {
-  const g = state.game;
-  const total = g.scores.team1 + g.scores.team2;
-  const share = total > 0 ? Math.round((g.scores.team1 / total) * 100) : 50;
+  const teams = state.game.teams;
   footer.replaceChildren();
-  footer.style.setProperty('--share', `${share}%`);
-  footer.append(scoreHalf('team1'), el('div', { class: 'scorebar__spine', 'aria-hidden': 'true' }), scoreHalf('team2'));
-  const menu = iconButton('menu', strings.scoreMenu, { className: 'btn--ghost scorebar__menu', showLabel: true, onClick: openMenu });
-  footer.append(menu);
+  footer.style.setProperty('--teams', String(teams.length));
+  footer.dataset.teams = String(teams.length);
+  for (const team of teams) footer.append(scoreHalf(team));
 }
 
 function scoreHalf(team) {
-  const name = state.game.names[team];
-  const score = state.game.scores[team];
-  const half = el('div', { class: `team team--${team}`, dataset: { team } });
+  const best = Math.max(...state.game.teams.map((t) => t.score));
+  const leading = best > 0 && team.score === best;
+  const half = el('div', {
+    class: `team team--${team.id}${leading ? ' team--leading' : ''}`,
+    dataset: { team: team.id },
+  });
 
   const nameButton = el('button', {
     type: 'button',
     class: 'team__name',
     title: strings.editTeamNames,
-    'aria-label': `${strings.teamNameLabel}: ${name} — ${strings.editTeamNames}`,
-  }, name);
-  nameButton.addEventListener('click', () => startRenameTeam(team, nameButton));
+    'aria-label': `${strings.teamNameLabel}: ${team.name}${leading ? ` — ${strings.leadingTeam}` : ''} — ${strings.editTeamNames}`,
+  }, team.name);
+  if (leading) {
+    // A crown on the name says "in front" without spending a line of the dock on it.
+    const crown = el('span', { class: 'team__crown', 'aria-hidden': 'true' });
+    crown.innerHTML = icon('crown');
+    nameButton.append(crown);
+  }
+  nameButton.addEventListener('click', () => startRenameTeam(team.id, nameButton));
 
   const value = el('span', {
     class: 'team__score',
-    'aria-label': `${name}: ${num(score)} ${score === 1 ? 'Punkt' : 'Punkte'}`,
-    text: formatScore(score),
+    'aria-label': `${team.name}: ${num(team.score)} ${team.score === 1 ? 'Punkt' : 'Punkte'}`,
+    text: formatScore(team.score),
   });
   const scoreButton = el('button', {
     type: 'button',
     class: 'team__value',
-    'aria-label': `${name} — ${strings.scoreMenu}`,
+    'aria-label': `${team.name} — ${strings.scoreMenu}`,
   }, value);
   scoreButton.addEventListener('click', openMenu);
 
-  const minus = iconButton('min', `${name} — ${strings.scoreMinus}`, {
-    className: 'btn--score btn--minus', dataset: { step: 'minus', team },
+  const minus = iconButton('min', `${team.name} — ${strings.scoreMinus}`, {
+    className: 'btn--score btn--minus', dataset: { step: 'minus', team: team.id },
   });
-  minus.addEventListener('click', () => changeScore(team, -1));
-  const plus = iconButton('plus', `${name} — ${strings.scorePlus}`, {
-    className: 'btn--score btn--plus', dataset: { step: 'plus', team },
+  minus.addEventListener('click', () => changeScore(team.id, -1));
+  const plus = iconButton('plus', `${team.name} — ${strings.scorePlus}`, {
+    className: 'btn--score btn--plus', dataset: { step: 'plus', team: team.id },
   });
-  plus.addEventListener('click', () => changeScore(team, 1));
+  plus.addEventListener('click', () => changeScore(team.id, 1));
 
+  const steppers = el('div', { class: 'team__steppers' }, [minus, plus]);
+  // Name on the first line, score and steppers on the second. Two lines hold up at six
+  // teams as well as at two, and the buttons stay beside the number they change.
   const read = el('div', { class: 'team__read' }, [
     el('div', { class: 'team__id' }, [
       nameButton,
       el('span', { class: 'team__share', 'aria-hidden': 'true', text: percentShare(team) }),
     ]),
-    scoreButton,
+    el('div', { class: 'team__pair' }, [scoreButton, steppers]),
   ]);
-  const steppers = el('div', { class: 'team__steppers' }, [minus, plus]);
-  half.append(read, steppers);
+  half.append(read);
+  half.style.setProperty('--share', `${shareValue(team)}%`);
   return half;
 }
 
-/** Share of the points between both teams, so the room reads standing at a glance. */
+/**
+ * Share of the points across every team, so the room reads the standing at a glance.
+ * Rounded by largest remainder: the figures on the dock add up to 100, never to 101.
+ */
+let shareCache = { key: '', map: new Map() };
+
+function shares() {
+  const teams = state.game.teams;
+  const key = teams.map((t) => `${t.id}:${t.score}`).join('|');
+  if (shareCache.key === key) return shareCache.map;
+  const total = teams.reduce((sum, t) => sum + Math.max(t.score, 0), 0);
+  const rows = teams.map((t) => {
+    const exact = total > 0 ? (Math.max(t.score, 0) / total) * 100 : 100 / teams.length;
+    return { id: t.id, value: Math.floor(exact), rest: exact - Math.floor(exact) };
+  });
+  let left = 100 - rows.reduce((sum, row) => sum + row.value, 0);
+  for (const row of [...rows].sort((a, b) => b.rest - a.rest)) {
+    if (left <= 0) break;
+    row.value += 1;
+    left -= 1;
+  }
+  shareCache = { key, map: new Map(rows.map((row) => [row.id, row.value])) };
+  return shareCache.map;
+}
+
+function shareValue(team) {
+  return shares().get(team.id) ?? 0;
+}
+
 function percentShare(team) {
-  const { team1, team2 } = state.game.scores;
-  const total = team1 + team2;
-  if (total <= 0) return '0 %';
-  const own = team === 'team1' ? team1 : team2;
-  return `${Math.round((own / total) * 100)} %`;
+  return `${shareValue(team)} %`;
 }
 
 function formatScore(score) {
@@ -446,35 +479,40 @@ function formatScore(score) {
   return num(score);
 }
 
-function changeScore(team, delta) {
-  state.game.scores[team] += delta;
-  saveGame();
-  // Update in place: the button under the finger must not be replaced mid-tap.
-  const half = footer.querySelector(`.team--${team}`);
-  if (!half) return renderScoreBar();
-  const value = half.querySelector('.team__score');
-  const score = state.game.scores[team];
-  value.textContent = formatScore(score);
-  value.setAttribute('aria-label', `${state.game.names[team]}: ${num(score)} ${score === 1 ? 'Punkt' : 'Punkte'}`);
-  for (const side of footer.querySelectorAll('.team')) {
-    const which = side.dataset.team;
-    side.querySelector('.team__share').textContent = percentShare(which);
-  }
-  const total = state.game.scores.team1 + state.game.scores.team2;
-  footer.style.setProperty('--share', `${total > 0 ? Math.round((state.game.scores.team1 / total) * 100) : 50}%`);
-  const brand = header.querySelector('.bar__score');
-  if (brand) brand.textContent = `${num(state.game.scores.team1)} : ${num(state.game.scores.team2)}`;
+function findTeam(teamId) {
+  return state.game.teams.find((t) => t.id === teamId) || null;
 }
 
-export function startRenameTeam(team, nameNode) {
+function changeScore(teamId, delta) {
+  const team = findTeam(teamId);
+  if (!team) return;
+  team.score += delta;
+  saveGame();
+  // Update in place: the button under the finger must not be replaced mid-tap.
+  const half = footer.querySelector(`.team--${teamId}`);
+  if (!half) return renderScoreBar();
+  const value = half.querySelector('.team__score');
+  value.textContent = formatScore(team.score);
+  value.setAttribute('aria-label', `${team.name}: ${num(team.score)} ${team.score === 1 ? 'Punkt' : 'Punkte'}`);
+  for (const side of footer.querySelectorAll('.team')) {
+    const which = findTeam(side.dataset.team);
+    if (!which) continue;
+    side.querySelector('.team__share').textContent = percentShare(which);
+    side.style.setProperty('--share', `${shareValue(which)}%`);
+  }
+}
+
+export function startRenameTeam(teamId, nameNode) {
   if (nameNode.dataset.editing === '1') return;
-  const old = state.game.names[team];
+  const team = findTeam(teamId);
+  if (!team) return;
+  const old = team.name;
   const input = el('input', {
     type: 'text',
     class: 'team__name-input',
     value: old,
     maxlength: '40',
-    'aria-label': team === 'team1' ? strings.renameTeam1 : strings.renameTeam2,
+    'aria-label': `${strings.teamNameLabel}: ${old}`,
     enterkeyhint: 'done',
     autocomplete: 'off',
   });
@@ -487,7 +525,7 @@ export function startRenameTeam(team, nameNode) {
     if (done) return;
     done = true;
     const next = input.value.trim();
-    if (keep && next) state.game.names[team] = next;
+    if (keep && next) team.name = next;
     saveGame();
     renderScoreBar();
   };
@@ -508,6 +546,37 @@ export function startRenameTeam(team, nameNode) {
   });
 }
 
+// ---------- teams ----------
+
+function nextTeamSlot() {
+  const taken = new Set(state.game.teams.map((t) => t.id));
+  for (let n = 1; n <= store.MAX_TEAMS; n += 1) if (!taken.has(`team${n}`)) return n;
+  return state.game.teams.length + 1;
+}
+
+function addTeam() {
+  if (state.game.teams.length >= store.MAX_TEAMS) {
+    toast(store.format(strings.teamLimit, { n: store.MAX_TEAMS }));
+    return;
+  }
+  state.game.teams.push(store.newTeam(nextTeamSlot()));
+  saveGame();
+  renderScoreBar();
+  openMenu();
+}
+
+function removeTeam(teamId) {
+  if (state.game.teams.length <= store.MIN_TEAMS) {
+    toast(store.format(strings.teamMin, { n: store.MIN_TEAMS }));
+    return;
+  }
+  state.game.teams = state.game.teams.filter((t) => t.id !== teamId);
+  saveGame();
+  closeSheet();
+  renderScoreBar();
+  openMenu();
+}
+
 function openMenu() {
   const body = el('div', { class: 'menu' });
   const item = (label, iconName, fn, className = '') => {
@@ -515,13 +584,9 @@ function openMenu() {
     body.append(button);
     return button;
   };
-  const namesWrap = el('div', { class: 'menu__names', hidden: true }, [
-    teamNameField('team1', strings.renameTeam1),
-    teamNameField('team2', strings.renameTeam2),
-  ]);
 
   item(strings.resetScores, 'min', () => {
-    state.game.scores = { team1: 0, team2: 0 };
+    for (const team of state.game.teams) team.score = 0;
     saveGame();
     closeSheet();
     renderScoreBar();
@@ -534,31 +599,40 @@ function openMenu() {
     route();
     toast(strings.gameReset);
   });
-  const namesButton = item(strings.editTeamNames, 'edit', () => {
-    const open = namesWrap.hidden;
-    namesWrap.hidden = !open;
-    namesButton.setAttribute('aria-expanded', String(open));
-    if (open) namesWrap.querySelector('input').focus();
+
+  body.append(el('h3', { class: 'menu__head', text: strings.teamsHead }));
+  const list = el('div', { class: 'menu__teams' });
+  state.game.teams.forEach((team, index) => list.append(menuTeamRow(team, index)));
+  body.append(list);
+
+  const add = actionButton(strings.addTeam, {
+    className: 'btn--ghost btn--row', iconName: 'plus', onClick: addTeam,
   });
-  namesButton.setAttribute('aria-expanded', 'false');
-  body.append(namesWrap);
+  if (state.game.teams.length >= store.MAX_TEAMS) {
+    add.disabled = true;
+    add.title = store.format(strings.teamLimit, { n: store.MAX_TEAMS });
+  }
+  body.append(add);
+
   openSheet({ title: strings.menuTitle, content: body });
 }
 
-function teamNameField(team, label) {
+function menuTeamRow(team, index) {
+  const row = el('div', { class: 'menu__team', dataset: { team: team.id } });
   const input = el('input', {
     type: 'text',
     class: 'field',
-    id: `name-${team}`,
-    value: state.game.names[team],
+    id: `name-${team.id}`,
+    value: team.name,
     maxlength: '40',
     autocomplete: 'off',
     enterkeyhint: 'done',
+    'aria-label': `${strings.teamNameLabel} ${index + 1}`,
   });
   input.addEventListener('change', () => {
     const next = input.value.trim();
-    state.game.names[team] = next || (team === 'team1' ? strings.team1 : strings.team2);
-    input.value = state.game.names[team];
+    team.name = next || store.format(strings.teamN, { n: index + 1 });
+    input.value = team.name;
     saveGame();
     renderScoreBar();
   });
@@ -568,7 +642,24 @@ function teamNameField(team, label) {
       input.blur();
     }
   });
-  return el('div', { class: 'field-group' }, [el('label', { class: 'field-label', for: `name-${team}`, text: label }), input]);
+
+  const remove = iconButton('trash', `${team.name} — ${strings.removeTeam}`, {
+    className: 'btn--ghost btn--danger-ghost',
+    onClick: () => {
+      if (state.game.teams.length <= store.MIN_TEAMS) {
+        toast(store.format(strings.teamMin, { n: store.MIN_TEAMS }));
+        return;
+      }
+      inlineConfirm(row, store.format(strings.removeTeamConfirm, { name: team.name }), {
+        confirmLabel: strings.removeTeam,
+        onConfirm: () => removeTeam(team.id),
+        onCancel: () => openMenu(),
+      });
+    },
+  });
+
+  row.append(input, remove);
+  return row;
 }
 
 // ---------- keyboard extras ----------

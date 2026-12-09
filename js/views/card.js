@@ -46,9 +46,9 @@ export function renderCard(showAnswer) {
   primary.dataset.primary = 'true';
 
   const card = el('article', { class: `card card--${showAnswer ? 'answer' : 'question'}`, 'aria-live': 'polite' }, [
+    // One figure, not two: "Frage 3 von 10" and "3 / 10 Fragen" said the same thing twice.
     el('div', { class: 'card__meta' }, [
       el('p', { class: 'card__step', text: storeFormat(strings.questionOf, { n: num(number), m: num(total) }) }),
-      el('p', { class: 'card__usage', text: storeFormat(strings.countOf, { used: num(used), total: num(total) }) }),
     ]),
     el('div', { class: 'card__text' }, [block]),
     el('div', { class: 'card__foot' }, [primary]),
