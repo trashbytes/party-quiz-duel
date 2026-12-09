@@ -154,14 +154,6 @@ Two traps this suite was extended for, keep both:
   of the board resets every topic of the pool; on the question and answer card it offers the
   topic's last question or all of them (`openResetMenu` in `js/app.js`). Editing is for
   writing questions, a round is where a question has to go back into the pool.
-- **Sheets are bottom sheets on a phone.** Below 640 px a sheet rises from the bottom edge
-  (full width, safe-area padding) instead of under the bar; the context menus are only usable
-  with a thumb if the actions sit where the thumb already is.
-- **Question progress is reset from a context menu, not from the teams sheet.** The `⋯`
-  button on a pool row resets every topic of that pool; on a topic row it resets the topic or
-  only its last asked question (`resetPoolQuestions` / `resetTopicQuestions` in `js/app.js`).
-  The question editor carries the same menu in its bar (`descriptor.menu` in `paint`), because
-  that is the screen a reset is reached from. There, `Mehr` replaces the `Teams` menu.
   The crown is refreshed by `refreshLeaders()` on the same tap that changes a score — it must
   never wait for the next route change to appear.
 - The touch-target check originally ran only at 1280 px, so a 28 px team-name target at 390 px
