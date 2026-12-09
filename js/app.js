@@ -199,6 +199,10 @@ export function openSheet({ title, content, onClose = null }) {
   const body = el('div', { class: 'sheet__body' }, content);
   sheet.append(head, body);
   sheetRoot.append(backdrop, sheet);
+  // A sheet belongs to the button that opened it: it drops from under the bar instead of
+  // appearing in the opposite corner from the menu icon.
+  sheet.style.top = `${Math.round(header.getBoundingClientRect().bottom + 8)}px`;
+  sheet.style.bottom = 'auto';
 
   const previouslyFocused = document.activeElement;
   const finish = (runOnClose) => {
@@ -330,12 +334,6 @@ function paint(descriptor) {
       showLabel: true,
       onClick: () => { location.hash = descriptor.backTo; },
     }));
-  } else {
-    // The standing lives in the dock alone; a second score line here only competed with it.
-    head.append(el('span', { class: 'bar__brand' }, [
-      el('span', { class: 'bar__mark', text: '?' }),
-      el('span', { class: 'bar__name', text: strings.appName }),
-    ]));
   }
   const titleWrap = el('div', { class: 'bar__titles' }, [
     el('h1', { class: 'bar__title', tabIndex: -1, text: descriptor.title || '' }),
@@ -430,48 +428,11 @@ function scoreHalf(team) {
   // Name on the first line, score and steppers on the second. Two lines hold up at six
   // teams as well as at two, and the buttons stay beside the number they change.
   const read = el('div', { class: 'team__read' }, [
-    el('div', { class: 'team__id' }, [
-      nameButton,
-      el('span', { class: 'team__share', 'aria-hidden': 'true', text: percentShare(team) }),
-    ]),
+    el('div', { class: 'team__id' }, [nameButton]),
     el('div', { class: 'team__pair' }, [scoreButton, steppers]),
   ]);
   half.append(read);
-  half.style.setProperty('--share', `${shareValue(team)}%`);
   return half;
-}
-
-/**
- * Share of the points across every team, so the room reads the standing at a glance.
- * Rounded by largest remainder: the figures on the dock add up to 100, never to 101.
- */
-let shareCache = { key: '', map: new Map() };
-
-function shares() {
-  const teams = state.game.teams;
-  const key = teams.map((t) => `${t.id}:${t.score}`).join('|');
-  if (shareCache.key === key) return shareCache.map;
-  const total = teams.reduce((sum, t) => sum + Math.max(t.score, 0), 0);
-  const rows = teams.map((t) => {
-    const exact = total > 0 ? (Math.max(t.score, 0) / total) * 100 : 100 / teams.length;
-    return { id: t.id, value: Math.floor(exact), rest: exact - Math.floor(exact) };
-  });
-  let left = 100 - rows.reduce((sum, row) => sum + row.value, 0);
-  for (const row of [...rows].sort((a, b) => b.rest - a.rest)) {
-    if (left <= 0) break;
-    row.value += 1;
-    left -= 1;
-  }
-  shareCache = { key, map: new Map(rows.map((row) => [row.id, row.value])) };
-  return shareCache.map;
-}
-
-function shareValue(team) {
-  return shares().get(team.id) ?? 0;
-}
-
-function percentShare(team) {
-  return `${shareValue(team)} %`;
 }
 
 function formatScore(score) {
@@ -494,12 +455,6 @@ function changeScore(teamId, delta) {
   const value = half.querySelector('.team__score');
   value.textContent = formatScore(team.score);
   value.setAttribute('aria-label', `${team.name}: ${num(team.score)} ${team.score === 1 ? 'Punkt' : 'Punkte'}`);
-  for (const side of footer.querySelectorAll('.team')) {
-    const which = findTeam(side.dataset.team);
-    if (!which) continue;
-    side.querySelector('.team__share').textContent = percentShare(which);
-    side.style.setProperty('--share', `${shareValue(which)}%`);
-  }
 }
 
 export function startRenameTeam(teamId, nameNode) {

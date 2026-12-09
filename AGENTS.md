@@ -65,8 +65,9 @@ the file's order.
   uses `toast()`; multi-option actions use `openSheet()`.
 - Every tappable element is a real `<button>` or form field, at least 44 px (score `−`/`+` at
   least 56 px), `touch-action: manipulation`, no hover-only affordance, no right-click
-  semantics. The score dock is present on every screen and carries the standing only: the
-  menu lives in the screen bar, the leading team is marked with a small crown on its name.
+  semantics. The score dock is present on every screen and carries the standing only —
+  name, score, steppers, nothing else: no percentages, no share bar. The menu lives in the
+  screen bar and its sheet opens under it; the leading team is marked with a small crown.
 - CSS is one file (`css/app.css`) built on the tokens in `DESIGN.md`. Breakpoints: ≥1024 px
   4-column board, 640–1023 px 3 columns, <640 px 2 columns. The dock is one column per team
   on desktop and stays one row of teams on a landscape phone; below 640 px it wraps two teams

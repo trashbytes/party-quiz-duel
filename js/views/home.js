@@ -60,7 +60,9 @@ function poolCard(pool) {
   const progress = questions > 0
     ? el('span', { class: 'pool__progress', 'aria-hidden': 'true' }, `${num(used)} / ${num(questions)}`)
     : null;
-  button.append(head, meta, progress);
+  button.append(head, meta);
+  // append(null) would print the word "null" into the card: add the progress only when it exists.
+  if (progress) button.append(progress);
   if (done) button.classList.add('pool--done');
   if (current) button.classList.add('pool--current');
 
